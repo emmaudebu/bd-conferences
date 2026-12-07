@@ -1,0 +1,66 @@
+.bde-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+	gap: 4px 20px;
+}
+
+.bde-grid label {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 4px;
+}
+
+.bde-grid input[type="text"],
+.bde-grid input[type="datetime-local"] {
+	width: 100%;
+}
+
+.bde-grid .description {
+	display: block;
+	margin-top: 4px;
+}
+
+.bde-checks label {
+	display: block;
+	font-weight: 400;
+	margin-bottom: 6px;
+}
+
+.bde-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.bde-organiser-list {
+	max-height: 260px;
+	overflow: auto;
+	margin: 0;
+}
+
+.bde-organiser-list span {
+	display: block;
+	margin-left: 24px;
+	color: #646970;
+	font-size: 12px;
+}
+
+.bde-pill {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 99px;
+	font-size: 12px;
+	font-weight: 600;
+	background: #e7f4ee;
+	color: #13795b;
+}
+
+.bde-pill--live {
+	background: #fff3e0;
+	color: #a15c00;
+}
+
+.bde-pill--closed {
+	background: #eee;
+	color: #555;
+}

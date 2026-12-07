@@ -1,0 +1,14 @@
+# Track only the custom code; everything else in wp-content is ignored.
+/*
+!/.gitignore
+!/README.md
+
+!/themes/
+/themes/*
+!/themes/bdconf/
+
+!/plugins/
+/plugins/*
+!/plugins/bd-events/
+
+.DS_Store
