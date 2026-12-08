@@ -7,91 +7,212 @@
 		return;
 	}
 
-	var pv = $( '[data-bdh-pv]' );
-	var stage = $( '[data-bdh-stage]' );
-	var thumb = $( '.bdh-photo__thumb' );
-	var events = {};
+	var list = form.find( '[data-bdh-sections]' );
+	var frame = form.find( '[data-bdh-frame]' );
+	var stage = form.find( '[data-bdh-stage]' );
+	var loading = form.find( '[data-bdh-loading]' );
+	var current = form.find( '[data-bdh-current]' ).val() || 'hero';
+	var device = 'desktop';
 	var dirty = false;
-	var bgUrl = ( thumb.css( 'background-image' ) || '' ).replace( /^url\(["']?|["']?\)$/g, '' );
-	if ( bgUrl === 'none' ) {
-		bgUrl = '';
-	}
-
-	( data.events || [] ).forEach( function ( event ) {
-		events[ event.id ] = event;
-	} );
+	var timer;
 
 	function val( name ) {
 		var field = form.find( '[name="' + name + '"]' );
 		if ( field.is( ':radio' ) ) {
 			return form.find( '[name="' + name + '"]:checked' ).val();
 		}
-		if ( field.is( ':checkbox' ) ) {
-			return field.is( ':checked' );
-		}
 		return field.val();
 	}
 
-	function part( name ) {
-		return pv.find( '[data-pv="' + name + '"]' );
-	}
-
-	/* Mirror every setting into the scaled preview. */
-	function render() {
-		[ 'hero_kicker', 'hero_title', 'hero_highlight', 'hero_text', 'hero_btn1_label', 'hero_btn2_label', 'hero_ticket_btn' ].forEach( function ( key ) {
-			var text = $.trim( val( key ) || '' );
-			part( key ).text( text ).toggle( text !== '' );
-		} );
-
-		pv.css( {
-			'--pv-title': val( 'hero_title_size' ) + 'px',
-			'--pv-text': val( 'hero_text_size' ) + 'px',
-			'--pv-shade': val( 'hero_overlay' ) / 100
-		} );
-		pv.attr( 'data-accent', val( 'hero_accent' ) );
-		pv.attr( 'data-height', val( 'hero_height' ) );
-		part( 'image' ).css( 'background-image', bgUrl ? 'url("' + bgUrl + '")' : 'none' );
-
-		var mode = val( 'hero_event_mode' );
-		var event = events[ mode === 'pick' ? val( 'hero_event_id' ) : data.autoEvent ];
-		part( 'ticket' ).toggle( mode !== 'hide' && !! event );
-		if ( event ) {
-			part( 'name' ).text( event.title );
-			part( 'where' ).text( event.where );
-			part( 'day' ).text( event.day || '–' );
-			part( 'month' ).text( event.month );
-			part( 'poster' ).css( 'background-image', event.poster ? 'url("' + event.poster + '")' : 'none' );
-		}
-		part( 'countdown' ).toggle( !! val( 'hero_countdown' ) && !! event && ! event.past );
-		part( 'ticker' ).toggle( !! val( 'hero_ticker' ) );
-
-		form.find( '[data-bdh-when]' ).each( function () {
-			this.hidden = this.getAttribute( 'data-bdh-when' ).split( ' ' ).indexOf( mode ) === -1;
-		} );
-
+	/* Small things that follow the fields: slider values, segmented buttons, "only when" blocks. */
+	function syncControls() {
 		form.find( '[data-bdh-out]' ).each( function () {
 			var input = form.find( '[name="' + this.getAttribute( 'data-bdh-out' ) + '"]' );
 			this.textContent = input.val() + ( input.attr( 'data-unit' ) || '' );
 		} );
-
 		form.find( '.bdh-seg label, .bdh-swatch' ).each( function () {
 			$( this ).toggleClass( 'is-active', $( this ).find( 'input' ).is( ':checked' ) );
 		} );
+		// Generic "show when": data-bdh-show="setting:value".
+		form.find( '[data-bdh-show]' ).each( function () {
+			var rule = this.getAttribute( 'data-bdh-show' ).split( ':' );
+			this.hidden = val( rule[ 0 ] ) !== rule[ 1 ];
+		} );
+		var total = form.find( '[data-bdh-total-count]' );
+		if ( total.length ) {
+			total.text( ( parseInt( val( 'events_columns' ), 10 ) || 3 ) * ( parseInt( val( 'events_rows' ), 10 ) || 1 ) );
+		}
 
-		fit();
+		var mode = val( 'hero_event_mode' );
+		form.find( '[data-bdh-when]' ).each( function () {
+			this.hidden = this.getAttribute( 'data-bdh-when' ).split( ' ' ).indexOf( mode ) === -1;
+		} );
+		form.find( '[data-bdh-visible]' ).each( function () {
+			var key = this.getAttribute( 'data-bdh-visible' );
+			var on = this.checked;
+			$( this ).closest( '.bdh-sec' ).toggleClass( 'is-off', ! on );
+			form.find( '[data-bdh-visibility="' + key + '"]' )
+				.toggleClass( 'is-off', ! on )
+				.text( on ? data.shown : data.hidden );
+		} );
 	}
 
-	/* The preview is drawn at 1280px wide and scaled to the column. */
+	/* Sections: open, reorder, show/hide ----------------------------------- */
+
+	function open( key, scroll ) {
+		current = key;
+		form.find( '[data-bdh-current]' ).val( key );
+		list.find( '.bdh-sec' ).each( function () {
+			$( this ).toggleClass( 'is-current', this.getAttribute( 'data-key' ) === key );
+		} );
+		form.find( '[data-bdh-panel]' ).each( function () {
+			this.hidden = this.getAttribute( 'data-bdh-panel' ) !== key;
+		} );
+		if ( scroll !== false ) {
+			scrollPreview( true );
+		}
+		// Keep the open section in the address so a reload (or saving) comes back to it.
+		try {
+			var url = new URL( window.location.href );
+			url.searchParams.set( 'section', key );
+			url.searchParams.delete( 'saved' );
+			window.history.replaceState( null, '', url );
+		} catch ( e ) {}
+	}
+
+	list.on( 'click', '[data-bdh-open]', function () {
+		open( this.getAttribute( 'data-bdh-open' ) );
+		if ( window.matchMedia( '(max-width: 1360px)' ).matches ) {
+			form.find( '.bdh-main' )[ 0 ].scrollIntoView( { behavior: 'smooth', block: 'start' } );
+		}
+	} );
+
+	// The panel's own "Shown / Hidden" button flips the switch in the list.
+	form.on( 'click', '[data-bdh-visibility]', function () {
+		var box = form.find( '[data-bdh-visible="' + this.getAttribute( 'data-bdh-visibility' ) + '"]' );
+		box.prop( 'checked', ! box.prop( 'checked' ) ).trigger( 'change' );
+	} );
+
+	function saveOrder() {
+		var keys = list.find( '.bdh-sec:not(.is-fixed)' ).map( function () {
+			return this.getAttribute( 'data-key' );
+		} ).get();
+		form.find( '[data-bdh-order]' ).val( keys.join( ',' ) );
+		changed();
+	}
+
+	var dragging = null;
+	list.on( 'dragstart', '.bdh-sec[draggable]', function ( event ) {
+		dragging = this;
+		this.classList.add( 'is-dragging' );
+		event.originalEvent.dataTransfer.effectAllowed = 'move';
+		event.originalEvent.dataTransfer.setData( 'text/plain', this.getAttribute( 'data-key' ) );
+	} );
+	list.on( 'dragend', '.bdh-sec', function () {
+		this.classList.remove( 'is-dragging' );
+		dragging = null;
+		saveOrder();
+	} );
+	list.on( 'dragover', '.bdh-sec:not(.is-fixed)', function ( event ) {
+		if ( ! dragging || dragging === this ) {
+			return;
+		}
+		event.preventDefault();
+		var box = this.getBoundingClientRect();
+		var after = event.originalEvent.clientY > box.top + box.height / 2;
+		this.parentNode.insertBefore( dragging, after ? this.nextSibling : this );
+	} );
+
+	// Keyboard: arrow keys on the drag handle move the section.
+	list.on( 'keydown', '[data-bdh-drag]', function ( event ) {
+		var item = $( this ).closest( '.bdh-sec' );
+		if ( event.key === 'ArrowUp' && item.prev( ':not(.is-fixed)' ).length ) {
+			item.insertBefore( item.prev() );
+		} else if ( event.key === 'ArrowDown' && item.next().length ) {
+			item.insertAfter( item.next() );
+		} else {
+			return;
+		}
+		event.preventDefault();
+		this.focus();
+		saveOrder();
+	} );
+
+	/* Live preview: post the unsaved form to the home page in the frame ---- */
+
+	function refresh() {
+		var target = form.attr( 'target' );
+		var action = form.attr( 'action' );
+		var extra = $( '<input type="hidden" name="bdc_preview" value="1"><input type="hidden" name="bdc_preview_nonce">' );
+		extra.filter( '[name="bdc_preview_nonce"]' ).val( data.previewNonce );
+		form.append( extra );
+		form.attr( { target: 'bdh-preview', action: data.previewUrl } );
+		stage.addClass( 'is-loading' );
+		loading.prop( 'hidden', false );
+		form[ 0 ].submit();
+		form.attr( 'action', action );
+		if ( target ) {
+			form.attr( 'target', target );
+		} else {
+			form.removeAttr( 'target' );
+		}
+		extra.remove();
+	}
+
+	function scrollPreview( smooth ) {
+		var doc;
+		try {
+			doc = frame[ 0 ].contentDocument;
+		} catch ( e ) {
+			return;
+		}
+		var el = doc && doc.getElementById( 'home-' + current );
+		if ( el ) {
+			el.scrollIntoView( { behavior: smooth ? 'smooth' : 'auto', block: 'start' } );
+		}
+	}
+
+	frame.on( 'load', function () {
+		stage.removeClass( 'is-loading' );
+		loading.prop( 'hidden', true );
+		scrollPreview( false );
+	} );
+
+	/* The frame is drawn at full width (1280 or 390px) and scaled to the column. */
 	function fit() {
-		var scale = stage.width() / 1280;
-		pv.css( 'transform', 'scale(' + scale + ')' );
-		stage.css( 'height', pv.outerHeight() * scale );
+		var width = device === 'mobile' ? 390 : 1280;
+		var scale = Math.min( 1, stage.width() / width );
+		var height = Math.max( 420, Math.min( window.innerHeight - 220, 900 ) );
+		frame.css( {
+			width: width,
+			height: height / scale,
+			transform: 'scale(' + scale + ')',
+			left: device === 'mobile' ? ( stage.width() - width * scale ) / 2 : 0
+		} );
+		stage.css( 'height', height );
 	}
+
+	form.on( 'click', '[data-bdh-device]', function () {
+		device = this.getAttribute( 'data-bdh-device' );
+		form.find( '[data-bdh-device]' ).each( function () {
+			var on = this.getAttribute( 'data-bdh-device' ) === device;
+			$( this ).toggleClass( 'is-active', on ).attr( 'aria-pressed', on ? 'true' : 'false' );
+		} );
+		stage.toggleClass( 'is-mobile', device === 'mobile' );
+		fit();
+		window.setTimeout( function () {
+			scrollPreview( false );
+		}, 50 );
+	} );
+
+	/* Changes ---------------------------------------------------------------- */
 
 	function changed() {
 		dirty = true;
 		$( '[data-bdh-status]' ).prop( 'hidden', false );
-		render();
+		syncControls();
+		window.clearTimeout( timer );
+		timer = window.setTimeout( refresh, 650 );
 	}
 
 	form.on( 'input change', '[data-bdh]', changed );
@@ -102,40 +223,107 @@
 		return dirty ? data.unsaved : undefined;
 	} );
 
-	/* Background photo from the media library. */
-	var frame;
+	/* Photos from the media library ------------------------------------------ */
+
 	form.on( 'click', '[data-bdh-choose]', function ( event ) {
 		event.preventDefault();
-		if ( ! frame ) {
-			frame = wp.media( {
+		var field = $( this ).closest( '[data-bdh-image]' );
+		var picker = field.data( 'picker' );
+		if ( ! picker ) {
+			picker = wp.media( {
 				title: data.chooseImage,
 				button: { text: data.useImage },
 				library: { type: 'image' },
 				multiple: false
 			} );
-			frame.on( 'select', function () {
-				var item = frame.state().get( 'selection' ).first().toJSON();
+			picker.on( 'select', function () {
+				var item = picker.state().get( 'selection' ).first().toJSON();
 				var sizes = item.sizes || {};
-				bgUrl = ( sizes.large || sizes.full || item ).url;
-				form.find( '[name="hero_image"]' ).val( item.id );
-				thumb.css( 'background-image', 'url("' + bgUrl + '")' );
+				field.find( 'input[type="hidden"]' ).val( item.id );
+				field.find( '.bdh-photo__thumb' ).css( 'background-image', 'url("' + ( sizes.large || sizes.full || item ).url + '")' );
 				changed();
 			} );
+			field.data( 'picker', picker );
 		}
-		frame.open();
+		picker.open();
 	} );
 
 	form.on( 'click', '[data-bdh-remove]', function ( event ) {
 		event.preventDefault();
-		bgUrl = '';
-		form.find( '[name="hero_image"]' ).val( 0 );
-		thumb.css( 'background-image', 'none' );
+		var field = $( this ).closest( '[data-bdh-image]' );
+		field.find( 'input[type="hidden"]' ).val( 0 );
+		field.find( '.bdh-photo__thumb' ).css( 'background-image', 'none' );
 		changed();
 	} );
 
-	$( window ).on( 'resize', fit );
-	if ( 'ResizeObserver' in window ) {
-		new ResizeObserver( fit ).observe( pv[ 0 ] );
+	/* Partner logos: add several, remove, drag to reorder --------------------- */
+
+	var logos = form.find( '[data-bdh-logos]' );
+	var logoList = logos.find( '[data-bdh-logo-list]' );
+
+	function saveLogos() {
+		logos.find( 'input[type="hidden"]' ).val( logoList.children().map( function () {
+			return this.getAttribute( 'data-id' );
+		} ).get().join( ',' ) );
+		changed();
 	}
-	render();
+
+	var logoPicker;
+	logos.on( 'click', '[data-bdh-logo-add]', function () {
+		if ( ! logoPicker ) {
+			logoPicker = wp.media( {
+				title: data.chooseLogos,
+				button: { text: data.useLogos },
+				library: { type: 'image' },
+				multiple: 'add'
+			} );
+			logoPicker.on( 'select', function () {
+				logoPicker.state().get( 'selection' ).each( function ( model ) {
+					var item = model.toJSON();
+					if ( logoList.children( '[data-id="' + item.id + '"]' ).length ) {
+						return;
+					}
+					var sizes = item.sizes || {};
+					var li = $( '<li draggable="true"><img alt=""><button type="button" data-bdh-logo-remove>×</button></li>' );
+					li.attr( 'data-id', item.id );
+					li.find( 'img' ).attr( 'src', ( sizes.medium || sizes.full || item ).url );
+					li.find( 'button' ).attr( 'aria-label', data.remove );
+					logoList.append( li );
+				} );
+				saveLogos();
+			} );
+		}
+		logoPicker.open();
+	} );
+
+	logos.on( 'click', '[data-bdh-logo-remove]', function () {
+		$( this ).closest( 'li' ).remove();
+		saveLogos();
+	} );
+
+	var draggingLogo = null;
+	logoList.on( 'dragstart', 'li', function ( event ) {
+		draggingLogo = this;
+		event.originalEvent.dataTransfer.effectAllowed = 'move';
+		event.originalEvent.dataTransfer.setData( 'text/plain', this.getAttribute( 'data-id' ) );
+	} );
+	logoList.on( 'dragover', 'li', function ( event ) {
+		if ( ! draggingLogo || draggingLogo === this ) {
+			return;
+		}
+		event.preventDefault();
+		var box = this.getBoundingClientRect();
+		var after = event.originalEvent.clientX > box.left + box.width / 2;
+		this.parentNode.insertBefore( draggingLogo, after ? this.nextSibling : this );
+	} );
+	logoList.on( 'dragend', 'li', function () {
+		draggingLogo = null;
+		saveLogos();
+	} );
+
+	$( window ).on( 'resize', fit );
+	syncControls();
+	open( current, false );
+	fit();
+	refresh();
 }( jQuery ) );

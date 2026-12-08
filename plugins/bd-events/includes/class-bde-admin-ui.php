@@ -82,19 +82,12 @@ class BDE_Admin_UI {
 
 	private static function stats() {
 		global $wpdb;
-		$t = bde_table();
-		$s = $wpdb->prefix . 'fluentform_submissions';
-
-		$has_submissions = (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $s ) );
-		$since           = gmdate( 'Y-m-d H:i:s', time() - 14 * DAY_IN_SECONDS );
-		$recent_times    = array();
-		$total           = 0;
-		if ( $has_submissions ) {
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$total        = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $t r JOIN $s s ON s.id = r.entry_id WHERE s.status <> 'trashed'" );
-			$recent_times = $wpdb->get_col( $wpdb->prepare( "SELECT r.created_at FROM $t r JOIN $s s ON s.id = r.entry_id WHERE s.status <> 'trashed' AND r.created_at >= %s", $since ) );
-			// phpcs:enable
-		}
+		$t     = bde_entries_table();
+		$since = gmdate( 'Y-m-d H:i:s', time() - 14 * DAY_IN_SECONDS );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$total        = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $t WHERE event_id > 0 AND status <> 'trash'" );
+		$recent_times = $wpdb->get_col( $wpdb->prepare( "SELECT created_at FROM $t WHERE event_id > 0 AND status <> 'trash' AND created_at >= %s", $since ) );
+		// phpcs:enable
 
 		// Registrations per day for the last 14 days, in the site timezone.
 		$days = array();
@@ -109,14 +102,7 @@ class BDE_Admin_UI {
 		}
 		$week = array_sum( array_slice( $days, 7 ) );
 
-		$contacts = null;
-		if ( class_exists( '\FluentCrm\App\Models\Subscriber' ) ) {
-			try {
-				$contacts = (int) \FluentCrm\App\Models\Subscriber::count();
-			} catch ( \Throwable $e ) {
-				$contacts = null;
-			}
-		}
+		$contacts = BDE_Contacts::counts()['subscribed'];
 
 		$roles = count_users();
 		return array(
@@ -172,7 +158,7 @@ class BDE_Admin_UI {
 					array( number_format_i18n( $stats['week'] ), __( 'Registrations, last 7 days', 'bd-events' ), bde_dashboard_url() ),
 					null === $stats['contacts']
 						? array( number_format_i18n( $stats['past'] ), __( 'Events convened', 'bd-events' ), admin_url( 'edit.php?post_type=' . BDE_POST_TYPE ) )
-						: array( number_format_i18n( $stats['contacts'] ), __( 'CRM contacts', 'bd-events' ), admin_url( 'admin.php?page=fluentcrm-admin#/subscribers' ) ),
+						: array( number_format_i18n( $stats['contacts'] ), __( 'Subscribed contacts', 'bd-events' ), admin_url( 'admin.php?page=bde-contacts' ) ),
 				);
 				foreach ( $kpis as $i => $kpi ) :
 					?>
@@ -250,7 +236,7 @@ class BDE_Admin_UI {
 										<span class="bdx-events__meta"><?php echo esc_html( implode( ' · ', array_filter( array( bde_format_time_range( $event->ID ), bde_location( $event->ID ) ) ) ) ); ?></span>
 									</span>
 									<span class="bdx-events__count"><strong><?php echo esc_html( number_format_i18n( bde_count_registrations( $event->ID ) ) ); ?></strong><span><?php esc_html_e( 'registered', 'bd-events' ); ?></span></span>
-									<span class="bdx-pill bdx-pill--<?php echo esc_attr( $e['form_id'] || $e['external_url'] ? 'ok' : 'warn' ); ?>"><?php echo esc_html( $e['form_id'] ? __( 'Form ready', 'bd-events' ) : ( $e['external_url'] ? __( 'External link', 'bd-events' ) : __( 'No form', 'bd-events' ) ) ); ?></span>
+									<span class="bdx-pill bdx-pill--<?php echo esc_attr( $e['has_form'] || $e['external_url'] ? 'ok' : 'warn' ); ?>"><?php echo esc_html( $e['has_form'] ? __( 'Form ready', 'bd-events' ) : ( $e['external_url'] ? __( 'External link', 'bd-events' ) : __( 'No form', 'bd-events' ) ) ); ?></span>
 								</li>
 							<?php endforeach; ?>
 						</ul>
@@ -290,9 +276,9 @@ class BDE_Admin_UI {
 					array( __( 'Events', 'bd-events' ), __( 'Create and manage events', 'bd-events' ), admin_url( 'edit.php?post_type=' . BDE_POST_TYPE ), 'dashicons-calendar-alt' ),
 					array( __( 'Speakers', 'bd-events' ), __( 'Faces on the home page', 'bd-events' ), admin_url( 'edit.php?post_type=bd_speaker' ), 'dashicons-microphone' ),
 					array( __( 'Organisers', 'bd-events' ), sprintf( /* translators: %d: count */ _n( '%d organiser account', '%d organiser accounts', $stats['organisers'], 'bd-events' ), $stats['organisers'] ), admin_url( 'users.php?role=' . BDE_ROLE ), 'dashicons-groups' ),
-					array( __( 'Forms', 'bd-events' ), __( 'Registration forms', 'bd-events' ), admin_url( 'admin.php?page=fluent_forms' ), 'dashicons-feedback' ),
-					array( __( 'Email', 'bd-events' ), __( 'Contacts and campaigns', 'bd-events' ), admin_url( 'admin.php?page=fluentcrm-admin' ), 'dashicons-email-alt' ),
-					array( __( 'Home page', 'bd-events' ), __( 'Hero, featured event, look', 'bd-events' ), admin_url( 'admin.php?page=bdc-hero' ), 'dashicons-admin-home' ),
+					array( __( 'Forms', 'bd-events' ), __( 'Contact, newsletter and entries', 'bd-events' ), admin_url( 'edit.php?post_type=' . BDE_Forms::POST_TYPE ), 'dashicons-feedback' ),
+					array( __( 'Mailing', 'bd-events' ), __( 'Contacts and campaigns', 'bd-events' ), admin_url( 'admin.php?page=bde-mailing' ), 'dashicons-email-alt' ),
+					array( __( 'Home page', 'bd-events' ), __( 'Every section, its order and content', 'bd-events' ), admin_url( 'admin.php?page=bdc-hero' ), 'dashicons-admin-home' ),
 				);
 				foreach ( $shortcuts as $item ) :
 					?>

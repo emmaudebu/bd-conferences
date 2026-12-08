@@ -35,7 +35,12 @@ while ( have_posts() ) :
 							<a class="tag" href="<?php echo esc_url( get_term_link( $type ) ); ?>"><?php echo esc_html( $type->name ); ?></a>
 						<?php endforeach; ?>
 					</div>
-					<h1 class="event-hero__title"><?php the_title(); ?></h1>
+					<?php
+					// The title shrinks to fit its longest word, so names like "BDWeekendFestival" never run under the poster.
+					$title_words = preg_split( '/\s+/u', trim( wp_strip_all_tags( html_entity_decode( get_the_title(), ENT_QUOTES ) ) ) );
+					$title_chars = max( 6, max( array_map( 'mb_strlen', $title_words ? $title_words : array( '' ) ) ) );
+					?>
+					<h1 class="event-hero__title" style="--title-chars: <?php echo (int) $title_chars; ?>"><?php the_title(); ?></h1>
 					<?php if ( has_excerpt() ) : ?>
 						<p class="event-hero__lead"><?php echo esc_html( get_the_excerpt() ); ?></p>
 					<?php endif; ?>
@@ -122,11 +127,11 @@ while ( have_posts() ) :
 								<p><?php esc_html_e( 'Fill in your details below. You’ll receive a confirmation by email.', 'bdconf' ); ?></p>
 							<?php endif; ?>
 						</div>
-						<div class="register__form"><?php echo $form; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fluent Forms output. ?></div>
+						<div class="register__form"><?php echo $form; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside BDE_Forms::render(). ?></div>
 					</section>
 					<?php
 					// Thank-you popup, opened when this event's form is submitted.
-					if ( $event['form_id'] && class_exists( 'BDE_Confirmations' ) ) {
+					if ( $event['has_form'] && class_exists( 'BDE_Confirmations' ) ) {
 						echo BDE_Confirmations::popup( $event_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside.
 					}
 					?>
@@ -178,7 +183,7 @@ while ( have_posts() ) :
 	$related = bde_query_events(
 		'upcoming',
 		array(
-			'posts_per_page' => 3,
+			'posts_per_page' => 4,
 			'post__not_in'   => array( $event_id ),
 		)
 	);
@@ -193,8 +198,8 @@ while ( have_posts() ) :
 					</div>
 					<a class="link-arrow" href="<?php echo esc_url( get_post_type_archive_link( 'bd_event' ) ); ?>"><?php esc_html_e( 'All events', 'bdconf' ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
 				</div>
-				<div class="ecard-grids">
-					<?php bdc_event_grids( $related->posts ); ?>
+				<div class="ecard-grids ecard-grids--cols" style="--cols: 4">
+					<?php bdc_event_grids( $related->posts, 'soon' ); ?>
 				</div>
 			</div>
 		</section>

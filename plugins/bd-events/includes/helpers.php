@@ -9,9 +9,33 @@ const BDE_POST_TYPE = 'bd_event';
 const BDE_TAXONOMY  = 'bd_event_type';
 const BDE_ROLE      = 'bd_organiser';
 
+/**
+ * Old link table between Fluent Forms entries and events; only read by the importer now.
+ */
 function bde_table() {
 	global $wpdb;
 	return $wpdb->prefix . 'bde_registrations';
+}
+
+/** Every form submission: event registrations (event_id set) and site forms (form_id set). */
+function bde_entries_table() {
+	global $wpdb;
+	return $wpdb->prefix . 'bde_entries';
+}
+
+function bde_contacts_table() {
+	global $wpdb;
+	return $wpdb->prefix . 'bde_contacts';
+}
+
+function bde_campaigns_table() {
+	global $wpdb;
+	return $wpdb->prefix . 'bde_campaigns';
+}
+
+function bde_recipients_table() {
+	global $wpdb;
+	return $wpdb->prefix . 'bde_recipients';
 }
 
 /**
@@ -42,7 +66,7 @@ function bde_get_event( $event_id ) {
 		'venue'        => (string) get_post_meta( $event_id, '_bde_venue', true ),
 		'city'         => (string) get_post_meta( $event_id, '_bde_city', true ),
 		'price'        => (string) get_post_meta( $event_id, '_bde_price', true ),
-		'form_id'      => (int) get_post_meta( $event_id, '_bde_form_id', true ),
+		'has_form'     => bde_event_has_form( $event_id ),
 		'external_url' => (string) get_post_meta( $event_id, '_bde_external_url', true ),
 		'featured'     => (bool) get_post_meta( $event_id, '_bde_featured', true ),
 		'manual_close' => (bool) get_post_meta( $event_id, '_bde_reg_closed', true ),
@@ -238,47 +262,52 @@ function bde_next_event_id() {
 }
 
 /**
- * Registration block for an event: the Fluent Form, an external link, or a closed notice.
+ * Registration form fields saved on an event (see BDE_Forms::sanitize_fields()).
+ *
+ * @return array[]
+ */
+function bde_event_fields( $event_id ) {
+	$fields = json_decode( (string) get_post_meta( $event_id, '_bde_fields', true ), true );
+	return is_array( $fields ) ? $fields : array();
+}
+
+/**
+ * Whether people register on the event page with the built-in form.
+ */
+function bde_event_has_form( $event_id ) {
+	return 'form' === get_post_meta( $event_id, '_bde_reg_mode', true ) && (bool) bde_event_fields( $event_id );
+}
+
+/**
+ * Registration block for an event: the form, an external link, or a closed notice.
  */
 function bde_registration_form( $event_id ) {
-	$e = bde_get_event( $event_id );
-
 	if ( bde_is_closed( $event_id ) ) {
 		return '<div class="bde-closed-notice"><strong>' . esc_html__( 'Registration is closed', 'bd-events' ) . '</strong><p>' .
 			esc_html__( 'This event has ended or is no longer accepting registrations.', 'bd-events' ) . '</p></div>';
 	}
-	if ( $e['form_id'] && shortcode_exists( 'fluentform' ) ) {
-		return do_shortcode( '[fluentform id="' . $e['form_id'] . '"]' );
+	if ( bde_event_has_form( $event_id ) ) {
+		return BDE_Forms::render_event( $event_id );
 	}
-	if ( $e['external_url'] ) {
-		return '<a class="bde-button" href="' . esc_url( $e['external_url'] ) . '" target="_blank" rel="noopener">' . esc_html__( 'Register now', 'bd-events' ) . '</a>';
+	$external = (string) get_post_meta( $event_id, '_bde_external_url', true );
+	if ( $external ) {
+		return '<a class="bde-button" href="' . esc_url( $external ) . '" target="_blank" rel="noopener">' . esc_html__( 'Register now', 'bd-events' ) . '</a>';
 	}
 	return '';
 }
 
 function bde_count_registrations( $event_id ) {
 	global $wpdb;
-	$t = bde_table();
-	$s = $wpdb->prefix . 'fluentform_submissions';
+	$t = bde_entries_table();
 	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t r JOIN $s s ON s.id = r.entry_id WHERE r.event_id = %d AND s.status <> 'trashed'", $event_id ) );
-}
-
-function bde_has_submissions_table() {
-	static $has = null;
-	if ( null === $has ) {
-		global $wpdb;
-		$table = $wpdb->prefix . 'fluentform_submissions';
-		$has   = $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
-	}
-	return $has;
+	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t WHERE event_id = %d AND status <> 'trash'", $event_id ) );
 }
 
 /**
  * SQL fragment limiting registrations to some events; null means all events.
  */
 function bde_event_filter_sql( $event_ids ) {
-	return is_array( $event_ids ) ? ' AND r.event_id IN (' . implode( ',', array_map( 'intval', $event_ids ) ) . ')' : '';
+	return is_array( $event_ids ) ? ' AND event_id IN (' . implode( ',', array_map( 'intval', $event_ids ) ) . ')' : '';
 }
 
 /**
@@ -288,22 +317,19 @@ function bde_event_filter_sql( $event_ids ) {
  * @return array<int, array{name:string, email:string, event:int, time:int}>
  */
 function bde_recent_registrations( $limit = 8, $event_ids = null ) {
-	if ( ! bde_has_submissions_table() || ( is_array( $event_ids ) && ! $event_ids ) ) {
+	if ( is_array( $event_ids ) && ! $event_ids ) {
 		return array();
 	}
 	global $wpdb;
-	$t = bde_table();
-	$s = $wpdb->prefix . 'fluentform_submissions';
+	$t = bde_entries_table();
 	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT r.event_id, r.created_at, s.form_id, s.response FROM $t r JOIN $s s ON s.id = r.entry_id WHERE s.status <> 'trashed'" . bde_event_filter_sql( $event_ids ) . ' ORDER BY r.id DESC LIMIT %d', $limit ) );
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT event_id, email, first_name, last_name, created_at FROM $t WHERE event_id > 0 AND status <> 'trash'" . bde_event_filter_sql( $event_ids ) . ' ORDER BY id DESC LIMIT %d', $limit ) );
 	$out  = array();
 	foreach ( $rows as $row ) {
-		$response = json_decode( (string) $row->response, true );
-		$contact  = bde_extract_contact( is_array( $response ) ? $response : array(), $row->form_id );
-		$name     = trim( ( isset( $contact['first_name'] ) ? $contact['first_name'] : '' ) . ' ' . ( isset( $contact['last_name'] ) ? $contact['last_name'] : '' ) );
-		$out[]    = array(
-			'name'  => $name ? $name : ( isset( $contact['email'] ) ? $contact['email'] : __( 'Registrant', 'bd-events' ) ),
-			'email' => isset( $contact['email'] ) ? $contact['email'] : '',
+		$name  = trim( $row->first_name . ' ' . $row->last_name );
+		$out[] = array(
+			'name'  => $name ? $name : ( $row->email ? $row->email : __( 'Registrant', 'bd-events' ) ),
+			'email' => $row->email,
 			'event' => (int) $row->event_id,
 			'time'  => strtotime( $row->created_at . ' UTC' ),
 		);
@@ -317,14 +343,13 @@ function bde_recent_registrations( $limit = 8, $event_ids = null ) {
  * @param int|null[] $event_ids Limit to these events; null for all.
  */
 function bde_count_registrations_since( $since, $event_ids = null ) {
-	if ( ! bde_has_submissions_table() || ( is_array( $event_ids ) && ! $event_ids ) ) {
+	if ( is_array( $event_ids ) && ! $event_ids ) {
 		return 0;
 	}
 	global $wpdb;
-	$t = bde_table();
-	$s = $wpdb->prefix . 'fluentform_submissions';
+	$t = bde_entries_table();
 	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t r JOIN $s s ON s.id = r.entry_id WHERE s.status <> 'trashed' AND r.created_at >= %s" . bde_event_filter_sql( $event_ids ), gmdate( 'Y-m-d H:i:s', $since ) ) );
+	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t WHERE event_id > 0 AND status <> 'trash' AND created_at >= %s" . bde_event_filter_sql( $event_ids ), gmdate( 'Y-m-d H:i:s', $since ) ) );
 }
 
 function bde_is_event_admin( $user_id = 0 ) {
@@ -373,52 +398,27 @@ function bde_dashboard_url( $args = array() ) {
 }
 
 /**
- * Field name => label map for a Fluent Form, in form order.
+ * Field ID => column label for the fields that collect data (headings are skipped).
+ *
+ * @param array[] $fields Form fields.
+ * @return array<string, string>
  */
-function bde_form_field_labels( $form_id ) {
-	static $cache = array();
-	$form_id = (int) $form_id;
-	if ( isset( $cache[ $form_id ] ) ) {
-		return $cache[ $form_id ];
-	}
-	global $wpdb;
-	$json   = $wpdb->get_var( $wpdb->prepare( "SELECT form_fields FROM {$wpdb->prefix}fluentform_forms WHERE id = %d", $form_id ) );
-	$data   = json_decode( (string) $json, true );
+function bde_field_labels( array $fields ) {
 	$labels = array();
-	bde_collect_field_labels( isset( $data['fields'] ) ? $data['fields'] : array(), $labels );
-	$cache[ $form_id ] = $labels;
-	return $labels;
-}
-
-function bde_collect_field_labels( $fields, &$labels ) {
-	$skip = array( 'custom_html', 'section_break', 'shortcode', 'recaptcha', 'hcaptcha', 'turnstile', 'custom_submit_button', 'form_step', 'action_hook' );
-	foreach ( (array) $fields as $field ) {
-		if ( ! empty( $field['columns'] ) ) {
-			foreach ( $field['columns'] as $column ) {
-				bde_collect_field_labels( isset( $column['fields'] ) ? $column['fields'] : array(), $labels );
-			}
-			continue;
+	foreach ( $fields as $field ) {
+		if ( 'heading' !== $field['type'] ) {
+			$labels[ $field['id'] ] = '' !== $field['label'] ? $field['label'] : ucwords( str_replace( array( '_', '-' ), ' ', $field['id'] ) );
 		}
-		$element = isset( $field['element'] ) ? $field['element'] : '';
-		$name    = isset( $field['attributes']['name'] ) ? $field['attributes']['name'] : '';
-		if ( '' === $name || in_array( $element, $skip, true ) ) {
-			continue;
-		}
-		$label = '';
-		if ( ! empty( $field['settings']['admin_field_label'] ) ) {
-			$label = $field['settings']['admin_field_label'];
-		} elseif ( ! empty( $field['settings']['label'] ) ) {
-			$label = $field['settings']['label'];
-		} elseif ( 'input_name' === $element ) {
-			$label = __( 'Name', 'bd-events' );
-		}
-		$labels[ $name ] = wp_strip_all_tags( $label ? $label : $name );
 	}
+	return $labels;
 }
 
 function bde_format_value( $value ) {
 	if ( ! is_array( $value ) ) {
 		return (string) $value;
+	}
+	if ( isset( $value['first'] ) || isset( $value['last'] ) ) {
+		return trim( ( isset( $value['first'] ) ? $value['first'] : '' ) . ' ' . ( isset( $value['last'] ) ? $value['last'] : '' ) );
 	}
 	$flat = array();
 	array_walk_recursive(
@@ -429,46 +429,36 @@ function bde_format_value( $value ) {
 			}
 		}
 	);
-	$is_name = isset( $value['first_name'] ) || isset( $value['last_name'] );
-	return implode( $is_name ? ' ' : ', ', $flat );
+	return implode( ', ', $flat );
 }
 
 /**
- * Registrants for an event as a flat table.
+ * Entries as a flat table: one column per field (current form first, then any
+ * answers to fields that have since been removed).
  *
- * @return array{columns: array<string,string>, rows: array<int, array<string,string>>}
+ * @param object[] $entries Rows from the entries table.
+ * @param array[]  $fields  The form's fields.
+ * @return array{columns: array<string,string>, rows: array<int, array<string,mixed>>}
  */
-function bde_get_registrants( $event_id ) {
-	global $wpdb;
-	$t = bde_table();
-	$s = $wpdb->prefix . 'fluentform_submissions';
-	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	$entries = $wpdb->get_results( $wpdb->prepare( "SELECT s.id, s.form_id, s.serial_number, s.response, s.created_at FROM $t r JOIN $s s ON s.id = r.entry_id WHERE r.event_id = %d AND s.status <> 'trashed' ORDER BY s.id DESC", $event_id ) );
-
-	$columns = array();
-	foreach ( array_unique( wp_list_pluck( $entries, 'form_id' ) ) as $form_id ) {
-		$columns += bde_form_field_labels( $form_id );
-	}
-
-	$rows = array();
+function bde_entries_table_data( array $entries, array $fields ) {
+	$columns = bde_field_labels( $fields );
+	$rows    = array();
 	foreach ( $entries as $entry ) {
-		$response = json_decode( (string) $entry->response, true );
-		$response = is_array( $response ) ? $response : array();
-		$row      = array();
-		foreach ( $response as $key => $value ) {
-			if ( 0 === strpos( (string) $key, '_' ) ) {
-				continue;
-			}
+		$data = json_decode( (string) $entry->data, true );
+		$data = is_array( $data ) ? $data : array();
+		$row  = array();
+		foreach ( $data as $key => $value ) {
 			if ( ! isset( $columns[ $key ] ) ) {
 				$columns[ $key ] = ucwords( str_replace( array( '_', '-' ), ' ', (string) $key ) );
 			}
 			$row[ $key ] = bde_format_value( $value );
 		}
 		$row['_id']         = (int) $entry->id;
+		$row['_email']      = (string) $entry->email;
+		$row['_name']       = trim( $entry->first_name . ' ' . $entry->last_name );
 		$row['_registered'] = get_date_from_gmt( $entry->created_at, 'Y-m-d H:i' );
 		$rows[]             = $row;
 	}
-
 	return array(
 		'columns' => $columns,
 		'rows'    => $rows,
@@ -476,44 +466,80 @@ function bde_get_registrants( $event_id ) {
 }
 
 /**
- * Pull email and name out of a Fluent Forms response.
+ * Registrants for an event as a flat table, newest first.
  *
- * Name fields are found by type (first_name / last_name) or, for plain text fields,
- * by a label such as "Your Name" or "Full name" (needs the form ID).
+ * @return array{columns: array<string,string>, rows: array<int, array<string,mixed>>}
  */
-function bde_extract_contact( array $response, $form_id = 0 ) {
-	$contact = bde_extract_contact_by_key( $response );
-	if ( empty( $contact['first_name'] ) && $form_id ) {
-		foreach ( bde_form_field_labels( $form_id ) as $key => $label ) {
-			if ( isset( $response[ $key ] ) && is_string( $response[ $key ] ) && '' !== trim( $response[ $key ] )
-				&& preg_match( '/\bname\b/i', $label ) && ! preg_match( '/last|surname|company|organi[sz]ation|business|user|event|brand/i', $label ) ) {
-				$parts                 = preg_split( '/\s+/', trim( sanitize_text_field( $response[ $key ] ) ), 2 );
-				$contact['first_name'] = $parts[0];
-				if ( empty( $contact['last_name'] ) && isset( $parts[1] ) ) {
-					$contact['last_name'] = $parts[1];
-				}
-				break;
-			}
-		}
-	}
-	return $contact;
+function bde_get_registrants( $event_id ) {
+	global $wpdb;
+	$t = bde_entries_table();
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$entries = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE event_id = %d AND status <> 'trash' ORDER BY id DESC", $event_id ) );
+	return bde_entries_table_data( $entries, bde_event_fields( $event_id ) );
 }
 
-function bde_extract_contact_by_key( array $response ) {
+/**
+ * Email addresses for chosen registrations of an event. Entries from other events are ignored.
+ *
+ * @param int   $event_id  Event.
+ * @param int[] $entry_ids Entry IDs.
+ * @return string[]
+ */
+function bde_registrant_emails( $event_id, array $entry_ids ) {
+	global $wpdb;
+	$entry_ids = array_filter( array_map( 'absint', $entry_ids ) );
+	if ( ! $entry_ids ) {
+		return array();
+	}
+	$t  = bde_entries_table();
+	$in = implode( ',', $entry_ids );
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $in is a list of absint values.
+	$emails = $wpdb->get_col( $wpdb->prepare( "SELECT LOWER(email) FROM $t WHERE event_id = %d AND status <> 'trash' AND email <> '' AND id IN ($in)", $event_id ) );
+	return array_values( array_unique( $emails ) );
+}
+
+/**
+ * Email, name, phone and company from submitted values, using the field types
+ * (and, for plain text fields, labels such as "Company" or "Your name").
+ *
+ * @param array[] $fields Form fields.
+ * @param array   $values Field ID => cleaned value.
+ * @return array{email?:string, first_name?:string, last_name?:string, phone?:string, company?:string}
+ */
+function bde_extract_contact( array $fields, array $values ) {
 	$contact = array();
-	foreach ( $response as $key => $value ) {
-		if ( is_string( $value ) && is_email( $value ) && ( empty( $contact['email'] ) || false !== stripos( $key, 'email' ) ) ) {
-			$contact['email'] = sanitize_email( $value );
+	foreach ( $fields as $field ) {
+		$value = isset( $values[ $field['id'] ] ) ? $values[ $field['id'] ] : '';
+		if ( '' === $value || array() === $value ) {
+			continue;
 		}
-		if ( is_array( $value ) && ( isset( $value['first_name'] ) || isset( $value['last_name'] ) ) ) {
-			$contact['first_name'] = isset( $value['first_name'] ) ? sanitize_text_field( $value['first_name'] ) : '';
-			$contact['last_name']  = isset( $value['last_name'] ) ? sanitize_text_field( $value['last_name'] ) : '';
-		}
-		if ( is_string( $value ) && '' !== $value && empty( $contact['phone'] ) && preg_match( '/phone|mobile|tel/i', (string) $key ) ) {
-			$contact['phone'] = sanitize_text_field( $value );
-		}
-		if ( is_string( $value ) && '' !== $value && empty( $contact['company'] ) && preg_match( '/company|organi[sz]ation/i', (string) $key ) ) {
-			$contact['company'] = sanitize_text_field( $value );
+		switch ( $field['type'] ) {
+			case 'email':
+				if ( empty( $contact['email'] ) ) {
+					$contact['email'] = strtolower( $value );
+				}
+				break;
+			case 'name':
+				if ( empty( $contact['first_name'] ) && is_array( $value ) ) {
+					$contact['first_name'] = isset( $value['first'] ) ? $value['first'] : '';
+					$contact['last_name']  = isset( $value['last'] ) ? $value['last'] : '';
+				}
+				break;
+			case 'phone':
+				if ( empty( $contact['phone'] ) ) {
+					$contact['phone'] = $value;
+				}
+				break;
+			case 'text':
+				$label = $field['label'] . ' ' . $field['id'];
+				if ( empty( $contact['company'] ) && preg_match( '/company|organi[sz]ation|business name/i', $label ) ) {
+					$contact['company'] = $value;
+				} elseif ( empty( $contact['first_name'] ) && preg_match( '/\bname\b/i', $label ) && ! preg_match( '/last|surname|company|organi[sz]ation|business|user|event|brand/i', $label ) ) {
+					$parts                 = preg_split( '/\s+/', trim( $value ), 2 );
+					$contact['first_name'] = $parts[0];
+					$contact['last_name']  = isset( $parts[1] ) ? $parts[1] : '';
+				}
+				break;
 		}
 	}
 	return $contact;

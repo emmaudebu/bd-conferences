@@ -1,0 +1,113 @@
+( function () {
+	'use strict';
+
+	// Built-in forms: send in the background, show errors beside the fields, then
+	// either open the event's thank-you popup or show the form's thank-you message.
+	document.querySelectorAll( '[data-bdf]' ).forEach( function ( form ) {
+		var button = form.querySelector( '[data-bdf-submit]' );
+		var notice = form.querySelector( '[data-bdf-error]' );
+		var success = form.querySelector( '[data-bdf-success]' );
+		var busy = false;
+
+		function clearErrors() {
+			notice.hidden = true;
+			form.querySelectorAll( '.bdf-field.has-error' ).forEach( function ( field ) {
+				field.classList.remove( 'has-error' );
+			} );
+			form.querySelectorAll( '[data-bdf-error-for]' ).forEach( function ( p ) {
+				p.hidden = true;
+				p.textContent = '';
+			} );
+			form.querySelectorAll( '[aria-invalid]' ).forEach( function ( input ) {
+				input.removeAttribute( 'aria-invalid' );
+			} );
+		}
+
+		function showErrors( message, errors ) {
+			var first = null;
+			Object.keys( errors || {} ).forEach( function ( id ) {
+				var field = form.querySelector( '[data-bdf-field="' + id + '"]' );
+				var p = form.querySelector( '[data-bdf-error-for="' + id + '"]' );
+				if ( field ) {
+					field.classList.add( 'has-error' );
+					field.querySelectorAll( 'input, select, textarea' ).forEach( function ( input ) {
+						input.setAttribute( 'aria-invalid', 'true' );
+					} );
+					first = first || field;
+				}
+				if ( p ) {
+					p.textContent = errors[ id ];
+					p.hidden = false;
+				}
+			} );
+			if ( message ) {
+				notice.textContent = message;
+				notice.hidden = false;
+			}
+			var target = first || notice;
+			target.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+			var input = first && first.querySelector( 'input, select, textarea' );
+			if ( input ) {
+				input.focus( { preventScroll: true } );
+			}
+		}
+
+		// Fix a field as soon as it's corrected.
+		form.addEventListener( 'input', function ( event ) {
+			var field = event.target.closest( '.bdf-field.has-error' );
+			if ( field ) {
+				field.classList.remove( 'has-error' );
+				var p = field.querySelector( '[data-bdf-error-for]' );
+				if ( p ) {
+					p.hidden = true;
+				}
+			}
+		} );
+
+		form.addEventListener( 'submit', function ( event ) {
+			if ( ! window.fetch || ! window.FormData ) {
+				return; // Plain post to admin-post.php.
+			}
+			event.preventDefault();
+			if ( busy ) {
+				return;
+			}
+			busy = true;
+			clearErrors();
+			form.classList.add( 'is-sending' );
+			button.disabled = true;
+
+			var body = new FormData( form );
+			fetch( form.getAttribute( 'data-endpoint' ), { method: 'POST', body: body, credentials: 'same-origin' } )
+				.then( function ( response ) {
+					return response.json();
+				} )
+				.then( function ( result ) {
+					if ( ! result || ! result.success ) {
+						showErrors( result && result.message ? result.message : 'Something went wrong. Please try again.', result && result.errors );
+						return;
+					}
+					form.reset();
+					if ( form.getAttribute( 'data-context' ) === 'event' ) {
+						document.dispatchEvent( new CustomEvent( 'bde:registered', {
+							detail: { event: +form.getAttribute( 'data-target' ), contact: result.contact || {}, form: form }
+						} ) );
+					}
+					if ( result.message || form.getAttribute( 'data-context' ) !== 'event' ) {
+						success.querySelector( '[data-bdf-success-text]' ).textContent = result.message || 'Thank you.';
+						form.classList.add( 'is-sent' );
+						success.hidden = false;
+						success.focus();
+					}
+				} )
+				.catch( function () {
+					showErrors( 'We couldn’t reach the server. Check your connection and try again.' );
+				} )
+				.then( function () {
+					busy = false;
+					form.classList.remove( 'is-sending' );
+					button.disabled = false;
+				} );
+		} );
+	} );
+}() );

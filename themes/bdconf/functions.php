@@ -5,11 +5,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BDC_VERSION', '1.5.7' );
+define( 'BDC_VERSION', '1.7.2' );
 
 require_once get_template_directory() . '/inc/template-tags.php';
 require_once get_template_directory() . '/inc/customizer.php';
-require_once get_template_directory() . '/inc/hero-settings.php';
+require_once get_template_directory() . '/inc/home-settings.php';
 
 add_action(
 	'after_setup_theme',

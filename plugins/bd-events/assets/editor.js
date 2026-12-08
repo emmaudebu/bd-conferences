@@ -127,13 +127,16 @@
 		$( '[data-bde-org-count]' ).text( $( '.bde-orgs__list input:checked' ).length );
 	} );
 
-	/* Creating a form leaves this screen, so make sure that's intended. --- */
+	/* How people register: form, external link or none ------------------ */
 
-	$( '[data-bde-create-form]' ).on( 'click', function ( event ) {
-		// eslint-disable-next-line no-alert
-		if ( ! window.confirm( 'Save the event first: unsaved changes on this screen will be lost. Create a new registration form now?' ) ) {
-			event.preventDefault();
-		}
+	$( '[data-bde-modes] input' ).on( 'change', function () {
+		var mode = this.value;
+		$( '[data-bde-modes] .bde-mode' ).each( function () {
+			$( this ).toggleClass( 'is-active', $( this ).find( 'input' ).is( ':checked' ) );
+		} );
+		$( '[data-bde-mode-pane]' ).each( function () {
+			this.hidden = this.getAttribute( 'data-bde-mode-pane' ) !== mode;
+		} );
 	} );
 
 	/* Highlight the section in view in the top bar ------------------------ */

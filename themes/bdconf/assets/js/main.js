@@ -6,7 +6,7 @@
 	// Scroll reveal: sections, cards and photos rise into view.
 	var revealTargets = document.querySelectorAll(
 		'.entry-content > *, .entry-content .wp-block-column, .entry-content .wp-block-gallery > figure, ' +
-		'.entry-content .awardees li, .entry-content .gallery-index > .wp-block-group, .ecard, .sibling, .speaker, .highlight'
+		'.entry-content .awardees li, .entry-content .gallery-index > .wp-block-group, .ecard, .sibling, .speaker, .highlight, .ft'
 	);
 	if ( revealTargets.length && 'IntersectionObserver' in window && ! prefersReduced ) {
 		document.documentElement.classList.add( 'has-reveal' );
@@ -322,6 +322,128 @@
 				menu.removeAttribute( 'open' );
 			}
 		} );
+	} );
+
+	// Carousels ("Recently convened"): arrows, progress bar, mouse drag, and a gentle autoplay
+	// that pauses on hover, focus, when off screen, or for reduced motion.
+	document.querySelectorAll( '[data-carousel]' ).forEach( function ( carousel ) {
+		var track = carousel.querySelector( '[data-carousel-track]' );
+		var section = carousel.closest( 'section' ) || document;
+		var prev = section.querySelector( '[data-carousel-prev]' );
+		var next = section.querySelector( '[data-carousel-next]' );
+		var bar = section.querySelector( '[data-carousel-bar]' );
+		var paused = false;
+		var visible = false;
+		if ( ! track || ! track.children.length ) {
+			return;
+		}
+
+		function step() {
+			var slide = track.children[ 0 ];
+			return slide.getBoundingClientRect().width + parseFloat( getComputedStyle( track ).columnGap || 20 );
+		}
+		function atEnd() {
+			return track.scrollLeft + track.clientWidth >= track.scrollWidth - 8;
+		}
+		function update() {
+			var width = track.scrollWidth || 1;
+			if ( bar ) {
+				bar.style.width = Math.min( 100, ( track.clientWidth / width ) * 100 ) + '%';
+				bar.style.left = ( track.scrollLeft / width ) * 100 + '%';
+			}
+			if ( prev ) {
+				prev.disabled = track.scrollLeft < 8;
+			}
+		}
+		function go( direction ) {
+			if ( direction > 0 && atEnd() ) {
+				track.scrollTo( { left: 0 } );
+			} else {
+				track.scrollBy( { left: direction * step() } );
+			}
+			window.setTimeout( update, 450 );
+		}
+
+		if ( prev ) {
+			prev.addEventListener( 'click', function () {
+				go( -1 );
+			} );
+		}
+		if ( next ) {
+			next.addEventListener( 'click', function () {
+				go( 1 );
+			} );
+		}
+		track.addEventListener( 'scroll', update, { passive: true } );
+		window.addEventListener( 'resize', update );
+		update();
+
+		// Drag with the mouse on desktop (touch scrolls natively).
+		var startX = 0;
+		var startLeft = 0;
+		var moved = false;
+		track.addEventListener( 'pointerdown', function ( event ) {
+			if ( event.pointerType !== 'mouse' || event.button !== 0 ) {
+				return;
+			}
+			startX = event.clientX;
+			startLeft = track.scrollLeft;
+			moved = false;
+			track.setPointerCapture( event.pointerId );
+			track.classList.add( 'is-dragging' );
+		} );
+		track.addEventListener( 'pointermove', function ( event ) {
+			if ( ! track.classList.contains( 'is-dragging' ) ) {
+				return;
+			}
+			var dx = event.clientX - startX;
+			moved = moved || Math.abs( dx ) > 5;
+			track.scrollLeft = startLeft - dx;
+		} );
+		var endDrag = function () {
+			if ( ! track.classList.contains( 'is-dragging' ) ) {
+				return;
+			}
+			track.classList.remove( 'is-dragging' );
+			// Settle on the nearest card.
+			var s = step();
+			track.scrollTo( { left: Math.round( track.scrollLeft / s ) * s } );
+		};
+		track.addEventListener( 'pointerup', endDrag );
+		track.addEventListener( 'pointercancel', endDrag );
+		// A drag shouldn't open the card it started on.
+		track.addEventListener( 'click', function ( event ) {
+			if ( moved ) {
+				event.preventDefault();
+				moved = false;
+			}
+		}, true );
+
+		// Autoplay.
+		if ( ! prefersReduced && track.children.length > 1 ) {
+			[ 'mouseenter', 'focusin', 'touchstart' ].forEach( function ( type ) {
+				carousel.addEventListener( type, function () {
+					paused = true;
+				}, { passive: true } );
+			} );
+			[ 'mouseleave', 'focusout' ].forEach( function ( type ) {
+				carousel.addEventListener( type, function () {
+					paused = false;
+				} );
+			} );
+			if ( 'IntersectionObserver' in window ) {
+				new IntersectionObserver( function ( entries ) {
+					visible = entries[ 0 ].isIntersecting;
+				}, { threshold: 0.4 } ).observe( carousel );
+			} else {
+				visible = true;
+			}
+			window.setInterval( function () {
+				if ( visible && ! paused && ! document.hidden ) {
+					go( 1 );
+				}
+			}, 4500 );
+		}
 	} );
 
 	// Event type filter chips.

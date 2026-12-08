@@ -1,10 +1,10 @@
 <?php
 /**
- * Call-to-action banner, edited under Appearance → Customize → Home page → Feature banner.
+ * Feature banner, edited under Home page → Feature banner.
  */
 
 $title = bdc_mod( 'banner_title' );
-if ( ! $title || ! bdc_mod( 'banner_show' ) ) {
+if ( ! $title ) {
 	return;
 }
 $image   = (int) bdc_mod( 'banner_image' );

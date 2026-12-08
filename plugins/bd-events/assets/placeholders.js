@@ -13,7 +13,7 @@
 
 	document.addEventListener( 'click', function ( event ) {
 		var chip = event.target.closest && event.target.closest( '[data-bde-insert]' );
-		if ( ! chip ) {
+		if ( ! chip || chip.closest( '[data-bde-email-editor]' ) ) {
 			return;
 		}
 		event.preventDefault();

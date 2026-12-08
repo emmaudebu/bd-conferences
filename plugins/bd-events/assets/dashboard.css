@@ -480,43 +480,93 @@
 }
 
 .bdo-kpi {
-	display: grid;
-	gap: 6px;
-	padding: 20px;
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+	padding: 18px 20px;
+	overflow: hidden;
 	border-radius: 18px;
 	background: #fff;
 	box-shadow: var(--o-shadow);
+	transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.bdo-kpi:hover {
+	box-shadow: 0 0 0 1px var(--o-line), 0 24px 44px -30px rgba(11, 13, 18, 0.6);
+	transform: translateY(-2px);
 }
 
 .bdo-kpi__icon {
 	display: grid;
+	flex: none;
 	place-items: center;
-	width: 38px;
-	height: 38px;
-	margin-bottom: 6px;
-	border-radius: 11px;
-	background: var(--o-paper);
+	width: 46px;
+	height: 46px;
+	border-radius: 14px;
+	background: #fdeef0;
 	color: var(--o-accent);
 }
 
+.bdo-kpi__icon .bdo-icon {
+	width: 20px;
+	height: 20px;
+}
+
+.bdo-kpi__body {
+	display: grid;
+	gap: 3px;
+	min-width: 0;
+}
+
 .bdo-kpi__label {
+	overflow: hidden;
 	color: var(--o-muted);
-	font-size: 13px;
-	font-weight: 600;
+	font-size: 11.5px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-overflow: ellipsis;
+	text-transform: uppercase;
+	white-space: nowrap;
 }
 
 .bdo-kpi__value {
+	overflow: hidden;
 	font-family: var(--o-display);
-	font-size: clamp(36px, 3.6vw, 52px);
-	font-weight: 900;
-	line-height: 0.9;
-	overflow-wrap: anywhere;
+	font-size: 30px;
+	font-weight: 800;
+	line-height: 1;
+	letter-spacing: 0.01em;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bdo-kpi__note {
+	overflow: hidden;
+	color: var(--o-muted);
+	font-size: 12.5px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .bdo-kpi--accent {
-	background: var(--o-accent);
+	background: linear-gradient(135deg, var(--o-accent) 0%, var(--o-accent-dark) 100%);
 	color: #fff;
 	box-shadow: 0 20px 40px -24px rgba(200, 16, 46, 0.8);
+}
+
+/* Soft ring in the corner of the highlighted tile. */
+.bdo-kpi--accent::after {
+	content: "";
+	position: absolute;
+	top: -46px;
+	right: -46px;
+	width: 120px;
+	height: 120px;
+	border: 18px solid rgba(255, 255, 255, 0.08);
+	border-radius: 50%;
+	pointer-events: none;
 }
 
 .bdo-kpi--accent .bdo-kpi__icon {
@@ -524,7 +574,8 @@
 	color: #fff;
 }
 
-.bdo-kpi--accent .bdo-kpi__label {
+.bdo-kpi--accent .bdo-kpi__label,
+.bdo-kpi--accent .bdo-kpi__note {
 	color: rgba(255, 255, 255, 0.8);
 }
 
@@ -1175,20 +1226,7 @@
 	grid-template-columns: 1fr;
 }
 
-/* Message format switch */
-
-.bdo-format__head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-}
-
-.bdo-format__head > span {
-	font-size: 14px;
-	font-weight: 700;
-}
+/* Small segmented switch (recipients) */
 
 .bdo-seg--sm label {
 	position: relative;
@@ -1215,76 +1253,6 @@
 
 .bdo-seg--sm label:focus-within {
 	box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.25);
-}
-
-[data-bdo-pane][hidden] {
-	display: none;
-}
-
-/* HTML editor and preview */
-
-.bdo-html {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	gap: 12px;
-}
-
-.bdo-field textarea.bdo-code {
-	min-height: 420px;
-	border-color: #232835;
-	background: #11141b;
-	color: #e9e4da;
-	font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-	font-size: 13px;
-	line-height: 1.55;
-	tab-size: 2;
-	white-space: pre;
-}
-
-.bdo-field textarea.bdo-code:focus {
-	border-color: var(--o-accent);
-	background: #0b0d12;
-}
-
-.bdo-html__preview {
-	display: grid;
-	grid-template-rows: auto 1fr;
-	overflow: hidden;
-	border: 1.5px solid var(--o-line);
-	border-radius: 12px;
-	background: #fff;
-}
-
-.bdo-html__preview span {
-	padding: 8px 12px;
-	border-bottom: 1px solid var(--o-line);
-	background: var(--o-soft);
-	color: var(--o-muted);
-	font-size: 11.5px;
-	font-weight: 800;
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
-}
-
-.bdo-html__preview iframe {
-	width: 100%;
-	height: 100%;
-	min-height: 380px;
-	border: 0;
-	background: #fff;
-}
-
-.bdo-html__hint {
-	grid-column: 1 / -1;
-	margin: 0;
-	color: var(--o-muted);
-	font-size: 13px;
-}
-
-@media (max-width: 900px) {
-	.bdo-html {
-		grid-template-columns: 1fr;
-	}
 }
 
 .bdo-compose__note {
@@ -1647,4 +1615,475 @@
 		justify-content: center;
 		padding: 10px;
 	}
+}
+
+/* Registrants: filters, selection and bulk actions ----------------------- */
+
+.bdo-filters {
+	display: grid;
+	gap: 12px;
+	margin-bottom: 14px;
+	padding: 14px;
+	border-radius: 16px;
+	background: var(--o-soft);
+	box-shadow: inset 0 0 0 1px var(--o-line);
+}
+
+.bdo-filters__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+
+.bdo-filters__row--chips {
+	padding-top: 12px;
+	border-top: 1px dashed var(--o-line);
+}
+
+.bdo-filters .bdo-search {
+	max-width: none;
+}
+
+.bdo-filters .bdo-search input {
+	background: #fff;
+}
+
+.bdo-select {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	height: 46px;
+	padding: 0 6px 0 16px;
+	border: 1.5px solid var(--o-line);
+	border-radius: 999px;
+	background: #fff;
+	transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.bdo-select:focus-within {
+	border-color: var(--o-ink);
+	box-shadow: 0 0 0 4px rgba(200, 16, 46, 0.12);
+}
+
+.bdo-select > span {
+	color: var(--o-muted);
+	font-size: 11.5px;
+	font-weight: 800;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.bdo-select select {
+	max-width: 200px;
+	height: 100%;
+	padding: 0 28px 0 4px;
+	border: 0;
+	background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b0d12' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center / 14px;
+	color: var(--o-ink);
+	font: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	-webkit-appearance: none;
+	appearance: none;
+	cursor: pointer;
+}
+
+.bdo-select select:focus {
+	outline: none;
+}
+
+.bdo-select--filter {
+	height: 38px;
+	padding-left: 14px;
+}
+
+.bdo-select--filter.is-set {
+	border-color: var(--o-ink);
+	background: var(--o-ink);
+}
+
+.bdo-select--filter.is-set > span {
+	color: rgba(255, 255, 255, 0.6);
+}
+
+.bdo-select--filter.is-set select {
+	color: #fff;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+
+.bdo-select--filter.is-set select option {
+	color: var(--o-ink);
+}
+
+.bdo-chipset {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-right: auto;
+}
+
+.bdo-chipset__label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-right: 4px;
+	color: var(--o-muted);
+	font-size: 11.5px;
+	font-weight: 800;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.bdo-chipset__label .bdo-icon {
+	width: 15px;
+	height: 15px;
+}
+
+.bdo-chip {
+	height: 34px;
+	padding: 0 14px;
+	border: 1.5px solid var(--o-line);
+	border-radius: 999px;
+	background: #fff;
+	color: var(--o-ink);
+	font-family: var(--o-sans);
+	font-size: 13px;
+	font-weight: 700;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.bdo-chip:hover {
+	border-color: var(--o-ink);
+}
+
+.bdo-chip.is-active {
+	border-color: var(--o-accent);
+	background: var(--o-accent);
+	color: #fff;
+}
+
+.bdo-daterange {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--o-muted);
+	animation: bdo-pop 0.2s ease-out;
+}
+
+.bdo-daterange[hidden] {
+	display: none;
+}
+
+.bdo-daterange input {
+	height: 34px;
+	padding: 0 10px;
+	border: 1.5px solid var(--o-line);
+	border-radius: 10px;
+	background: #fff;
+	color: var(--o-ink);
+	font: inherit;
+	font-size: 13px;
+}
+
+.bdo-daterange input:focus {
+	border-color: var(--o-ink);
+	outline: none;
+}
+
+.bdo-linkbtn {
+	padding: 4px 2px;
+	border: 0;
+	background: none;
+	color: var(--o-accent);
+	font-family: var(--o-sans);
+	font-size: 13.5px;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.bdo-linkbtn[hidden] {
+	display: none;
+}
+
+.bdo-linkbtn--light {
+	color: rgba(255, 255, 255, 0.75);
+}
+
+.bdo-linkbtn--light:hover {
+	color: #fff;
+}
+
+/* Floating bar once people are ticked */
+
+.bdo-selectbar {
+	position: sticky;
+	top: 12px;
+	z-index: 5;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 14px;
+	padding: 10px 12px 10px 20px;
+	border-radius: 999px;
+	background: var(--o-ink);
+	color: #fff;
+	box-shadow: 0 18px 40px -18px rgba(11, 13, 18, 0.7);
+	animation: bdo-pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.bdo-selectbar[hidden] {
+	display: none;
+}
+
+.bdo-selectbar__count {
+	margin-right: auto;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.bdo-selectbar__count strong {
+	display: inline-grid;
+	place-items: center;
+	min-width: 30px;
+	height: 30px;
+	margin-right: 4px;
+	padding: 0 8px;
+	border-radius: 999px;
+	background: var(--o-accent);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+.bdo-selectbar .bdo-btn {
+	height: 40px;
+	padding: 0 18px;
+}
+
+.bdo-btn--onink {
+	border-color: rgba(255, 255, 255, 0.25);
+	background: transparent;
+	color: #fff;
+}
+
+.bdo-btn--onink:hover {
+	border-color: #fff;
+}
+
+@keyframes bdo-pop {
+	from {
+		opacity: 0;
+		transform: translateY(6px) scale(0.98);
+	}
+}
+
+/* Table checkboxes and selected rows */
+
+.bdo-table th.bdo-table__check,
+.bdo-table td.bdo-table__check {
+	width: 44px;
+	padding: 12px 6px 12px 16px;
+	text-align: center;
+}
+
+.bdo-table thead th.bdo-table__check {
+	padding: 12px 6px 12px 16px;
+	vertical-align: middle;
+}
+
+.bdo-table__check input {
+	width: 17px;
+	height: 17px;
+	margin: 0;
+	accent-color: var(--o-accent);
+	cursor: pointer;
+}
+
+.bdo-table tbody tr {
+	cursor: pointer;
+}
+
+.bdo-table tbody tr.is-selected td {
+	background: #fdeef0;
+}
+
+.bdo-table tbody tr.is-selected td:first-child {
+	box-shadow: inset 3px 0 0 var(--o-accent);
+}
+
+.bdo-table tbody tr[hidden] {
+	display: none;
+}
+
+.bdo-noresults {
+	display: grid;
+	justify-items: center;
+	gap: 6px;
+	padding: 40px 20px;
+	color: var(--o-muted);
+	text-align: center;
+}
+
+.bdo-noresults[hidden] {
+	display: none;
+}
+
+.bdo-noresults strong {
+	color: var(--o-ink);
+	font-size: 15px;
+}
+
+/* Composer: who it goes to */
+
+.bdo-compose__to {
+	flex-wrap: wrap;
+	justify-content: space-between;
+	padding: 8px 8px 8px 16px;
+}
+
+.bdo-compose__to .bdo-seg {
+	background: #fff;
+	box-shadow: inset 0 0 0 1px var(--o-line);
+}
+
+.bdo-compose__to .bdo-seg--sm label {
+	gap: 6px;
+}
+
+.bdo-compose__to .bdo-seg--sm label b {
+	min-width: 22px;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: rgba(11, 13, 18, 0.08);
+	font-size: 12px;
+	text-align: center;
+}
+
+.bdo-compose__to .bdo-seg--sm label.is-active b {
+	background: var(--o-accent);
+}
+
+.bdo-seg--sm label.is-disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.bdo-recipients {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin-top: -6px;
+	padding: 12px 14px;
+	border-radius: 12px;
+	background: #fdeef0;
+	animation: bdo-pop 0.2s ease-out;
+}
+
+.bdo-recipients[hidden],
+.bdo-compose__hint[hidden] {
+	display: none;
+}
+
+.bdo-recipients ul {
+	display: flex;
+	flex: 1 1 auto;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.bdo-recipients li {
+	padding: 4px 10px;
+	border-radius: 999px;
+	background: #fff;
+	box-shadow: inset 0 0 0 1px rgba(200, 16, 46, 0.2);
+	font-size: 12.5px;
+	font-weight: 600;
+}
+
+.bdo-recipients li.is-more {
+	background: var(--o-accent);
+	box-shadow: none;
+	color: #fff;
+}
+
+.bdo-compose__hint {
+	margin: -6px 0 0;
+	color: var(--o-muted);
+	font-size: 13px;
+}
+
+@media (max-width: 680px) {
+	.bdo-filters__row .bdo-select,
+	.bdo-filters__row > .bdo-btn {
+		flex: 1 1 auto;
+	}
+
+	.bdo-selectbar {
+		border-radius: 18px;
+	}
+
+	.bdo-selectbar__count {
+		flex: 1 0 100%;
+	}
+}
+
+/* Number tiles on phones: icon above the text so nothing is cut off. */
+@media (max-width: 680px) {
+	.bdo-kpis {
+		gap: 12px;
+	}
+
+	.bdo-kpi {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 12px;
+		padding: 16px;
+	}
+
+	.bdo-kpi__icon {
+		width: 40px;
+		height: 40px;
+		border-radius: 12px;
+	}
+
+	.bdo-kpi__label,
+	.bdo-kpi__note {
+		white-space: normal;
+	}
+
+	.bdo-kpi__value {
+		font-size: 26px;
+		white-space: normal;
+	}
+}
+
+/* Progress bar on emails still sending */
+.bdo-sent__bar {
+	display: block;
+	width: 100%;
+	max-width: 260px;
+	height: 6px;
+	margin-top: 8px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--o-paper);
+}
+
+.bdo-sent__bar span {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: linear-gradient(90deg, var(--o-accent), var(--o-accent-light));
+	transition: width 0.6s;
 }

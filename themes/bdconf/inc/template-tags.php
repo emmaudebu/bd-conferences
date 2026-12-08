@@ -81,15 +81,16 @@ function bdc_social_links() {
 }
 
 /**
- * Numbers for the stats band, counted from real event data.
+ * The three numbers counted from event data: events convened, upcoming events, cities.
  *
- * @return array<int, array{0:string,1:string}>
+ * @return string[]
  */
-function bdc_stats() {
+function bdc_stats_values() {
 	if ( ! bdc_events_active() ) {
-		return array();
+		return array( '0', '0', '0' );
 	}
-	$past     = bde_query_events( 'past', array( 'posts_per_page' => 1, 'fields' => 'ids' ) )->found_posts;
+	// Events that have taken place, counting rescheduled events by their last edition.
+	$past     = count( bdc_convened_events( PHP_INT_MAX ) );
 	$upcoming = bde_query_events( 'upcoming', array( 'posts_per_page' => 1, 'fields' => 'ids' ) )->found_posts;
 
 	global $wpdb;
@@ -98,32 +99,35 @@ function bdc_stats() {
 		JOIN {$wpdb->posts} p ON p.ID = m.post_id AND p.post_type = 'bd_event' AND p.post_status = 'publish'
 		WHERE m.meta_key = '_bde_city' AND m.meta_value <> ''"
 	);
+	return array( number_format_i18n( $past ), number_format_i18n( $upcoming ), number_format_i18n( $cities ) );
+}
 
-	$stats = array(
-		array(
-			'value' => number_format_i18n( $past ),
-			'label' => __( 'Events convened', 'bdconf' ),
-			'desc'  => __( 'Conferences, summits and award nights', 'bdconf' ),
-			'icon'  => 'ticket',
-		),
-		array(
-			'value' => number_format_i18n( $upcoming ),
-			'label' => __( 'Upcoming events', 'bdconf' ),
-			'desc'  => __( 'Dates open for registration now', 'bdconf' ),
-			'icon'  => 'calendar',
-		),
-		array(
-			'value' => number_format_i18n( $cities ),
-			'label' => _n( 'City', 'Cities', $cities, 'bdconf' ),
-			'desc'  => __( 'Where our rooms have gathered', 'bdconf' ),
-			'icon'  => 'pin',
-		),
-	);
+/**
+ * Numbers for the stats band: the counted figures with the wording from the Home page screen,
+ * plus the optional figure set by hand.
+ *
+ * @return array<int, array{value:string, label:string, desc:string, icon:string}>
+ */
+function bdc_stats() {
+	if ( ! bdc_events_active() ) {
+		return array();
+	}
+	$values = bdc_stats_values();
+	$stats  = array();
+	foreach ( array( 'ticket', 'calendar', 'pin' ) as $i => $icon ) {
+		$n       = $i + 1;
+		$stats[] = array(
+			'value' => $values[ $i ],
+			'label' => bdc_mod( "stat{$n}_label" ),
+			'desc'  => bdc_mod( "stat{$n}_desc" ),
+			'icon'  => $icon,
+		);
+	}
 	if ( bdc_mod( 'delegates' ) ) {
 		$stats[] = array(
 			'value' => bdc_mod( 'delegates' ),
 			'label' => bdc_mod( 'delegates_label' ),
-			'desc'  => __( 'Leaders who have joined us', 'bdconf' ),
+			'desc'  => bdc_mod( 'delegates_desc' ),
 			'icon'  => 'user',
 		);
 	}
@@ -169,39 +173,44 @@ function bdc_when_label( $event_id ) {
 }
 
 /**
- * The three nearest upcoming events still taking registrations: shown with the "coming up soon" card.
+ * The nearest upcoming events still taking registrations: shown with the "coming up soon" card.
  *
+ * @param int $count How many (one row's worth on the home page).
  * @return int[]
  */
-function bdc_soon_event_ids() {
-	static $ids = null;
-	if ( null === $ids ) {
+function bdc_soon_event_ids( $count = 3 ) {
+	static $cache = array();
+	$count = max( 1, (int) $count );
+	if ( ! isset( $cache[ $count ] ) ) {
 		$ids = array();
 		if ( bdc_events_active() ) {
-			foreach ( bde_query_events( 'upcoming', array( 'posts_per_page' => 6, 'fields' => 'ids' ) )->posts as $id ) {
+			foreach ( bde_query_events( 'upcoming', array( 'posts_per_page' => $count + 6, 'fields' => 'ids' ) )->posts as $id ) {
 				if ( ! bde_is_closed( $id ) ) {
 					$ids[] = (int) $id;
 				}
-				if ( 3 === count( $ids ) ) {
+				if ( count( $ids ) === $count ) {
 					break;
 				}
 			}
 		}
+		$cache[ $count ] = $ids;
 	}
-	return $ids;
+	return $cache[ $count ];
 }
 
 /**
  * Render event cards: "coming up soon" cards in their own row first, then the rest.
  *
- * @param WP_Post[] $posts   Events, in display order.
- * @param string    $variant 'soon' or 'card' to use one design for every event.
+ * @param WP_Post[] $posts      Events, in display order.
+ * @param string    $variant    'soon' or 'card' to use one design for every event.
+ * @param int       $soon_count How many of the nearest events get the "soon" design (0 for none).
  */
-function bdc_event_grids( $posts, $variant = '' ) {
+function bdc_event_grids( $posts, $variant = '', $soon_count = 3 ) {
 	$soon = array();
 	$rest = array();
+	$ids  = $soon_count ? bdc_soon_event_ids( $soon_count ) : array();
 	foreach ( $posts as $post ) {
-		if ( 'soon' === $variant || ( '' === $variant && in_array( (int) $post->ID, bdc_soon_event_ids(), true ) ) ) {
+		if ( 'soon' === $variant || ( '' === $variant && in_array( (int) $post->ID, $ids, true ) ) ) {
 			$soon[] = $post;
 		} else {
 			$rest[] = $post;
@@ -223,6 +232,117 @@ function bdc_event_grids( $posts, $variant = '' ) {
 		echo '</div>';
 	}
 	wp_reset_postdata();
+}
+
+/**
+ * Events that have taken place, newest first, for "Recently convened".
+ *
+ * An event moved to a later date still counts by its last edition (the dates saved in
+ * _bde_prev_start_ts / _bde_prev_end_ts when it was rescheduled).
+ *
+ * @return array<int, array{id:int, date:string, where:string}>
+ */
+function bdc_convened_events( $limit = 8 ) {
+	if ( ! bdc_events_active() ) {
+		return array();
+	}
+	$now = time();
+	$ids = get_posts(
+		array(
+			'post_type'   => 'bd_event',
+			'post_status' => 'publish',
+			'numberposts' => -1,
+			'fields'      => 'ids',
+			'meta_query'  => array(
+				'relation' => 'OR',
+				array(
+					'key'     => '_bde_end_ts',
+					'value'   => array( 1, $now ),
+					'compare' => 'BETWEEN',
+					'type'    => 'NUMERIC',
+				),
+				array(
+					'key'     => '_bde_prev_end_ts',
+					'value'   => array( 1, $now ),
+					'compare' => 'BETWEEN',
+					'type'    => 'NUMERIC',
+				),
+			),
+		)
+	);
+	$items = array();
+	foreach ( $ids as $id ) {
+		$start = (int) get_post_meta( $id, '_bde_start_ts', true );
+		$end   = (int) get_post_meta( $id, '_bde_end_ts', true );
+		if ( ! $end || $end > $now ) {
+			$start = (int) get_post_meta( $id, '_bde_prev_start_ts', true );
+			$end   = (int) get_post_meta( $id, '_bde_prev_end_ts', true );
+		}
+		if ( ! $start ) {
+			continue;
+		}
+		$same_day = wp_date( 'Ymd', $start ) === wp_date( 'Ymd', $end ? $end : $start );
+		$items[]  = array(
+			'id'    => (int) $id,
+			'ts'    => $start,
+			'date'  => $same_day ? wp_date( 'j M Y', $start ) : wp_date( 'j M', $start ) . ' – ' . wp_date( 'j M Y', $end ),
+			'where' => bde_location( $id ),
+		);
+	}
+	usort(
+		$items,
+		function ( $a, $b ) {
+			return $b['ts'] - $a['ts'];
+		}
+	);
+	return array_slice( $items, 0, max( 1, (int) $limit ) );
+}
+
+/**
+ * The four events in the "Featured events" section: the ones chosen on the Home page screen,
+ * or else events marked "Feature on the home page", topped up with the soonest upcoming ones.
+ *
+ * @return int[]
+ */
+function bdc_featured_events( $limit = 4 ) {
+	if ( ! bdc_events_active() ) {
+		return array();
+	}
+	$ids = array();
+	if ( 'pick' === bdc_mod( 'featured_mode' ) ) {
+		for ( $i = 1; $i <= $limit; $i++ ) {
+			$id = (int) bdc_mod( 'featured_event' . $i );
+			if ( $id && 'bd_event' === get_post_type( $id ) && 'publish' === get_post_status( $id ) && ! in_array( $id, $ids, true ) ) {
+				$ids[] = $id;
+			}
+		}
+		return $ids;
+	}
+	$flagged = bde_query_events(
+		'upcoming',
+		array(
+			'posts_per_page' => $limit,
+			'fields'         => 'ids',
+			'meta_query'     => array(
+				array(
+					'key'   => '_bde_featured',
+					'value' => '1',
+				),
+			),
+		)
+	)->posts;
+	$ids = array_map( 'intval', $flagged );
+	if ( count( $ids ) < $limit ) {
+		foreach ( bde_query_events( 'upcoming', array( 'posts_per_page' => $limit + 8, 'fields' => 'ids' ) )->posts as $id ) {
+			if ( count( $ids ) >= $limit ) {
+				break;
+			}
+			if ( ! in_array( (int) $id, $ids, true ) && ! bde_is_closed( $id ) ) {
+				$ids[] = (int) $id;
+			}
+		}
+	}
+	return array_slice( $ids, 0, $limit );
 }
 
 /**

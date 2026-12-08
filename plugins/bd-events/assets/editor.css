@@ -550,76 +550,100 @@ body.bde-editor-screen #poststuff .bde-card__title {
 	font-size: 12.5px;
 }
 
-/* Registration options */
+/* How people register */
 
-.bde-reg {
+.bde-modes {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-	gap: 14px;
-	margin: 4px 0 22px;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+	margin: 4px 0 20px;
 }
 
-.bde-reg__option {
+.bde-mode {
+	position: relative;
 	display: flex;
-	gap: 14px;
-	padding: 20px;
+	align-items: center;
+	gap: 12px;
+	padding: 14px 16px;
 	border: 1.5px solid var(--bde-line);
-	border-radius: 18px;
+	border-radius: 16px;
 	background: var(--bde-soft);
+	cursor: pointer;
+	transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
 }
 
-.bde-reg__icon {
+.bde-mode:hover {
+	border-color: #d4cab8;
+}
+
+.bde-mode input {
+	position: absolute;
+	opacity: 0;
+}
+
+.bde-mode__icon {
 	display: grid;
-	place-items: center;
 	flex: none;
-	width: 44px;
-	height: 44px;
+	place-items: center;
+	width: 40px;
+	height: 40px;
 	border-radius: 12px;
-	background: var(--bde-ink);
-	color: #fff;
+	background: #fff;
+	color: var(--bde-muted);
+	box-shadow: inset 0 0 0 1px var(--bde-line);
+	transition: background 0.2s, color 0.2s;
 }
 
-.bde-reg__body {
-	flex: 1;
+.bde-mode__text {
+	display: grid;
+	gap: 2px;
 	min-width: 0;
 }
 
-.bde-reg__body strong {
-	display: block;
-	margin-bottom: 4px;
-	font-size: 16px;
+.bde-mode__text strong {
+	font-size: 14.5px;
 }
 
-.bde-reg__body p {
-	margin: 0 0 12px;
+.bde-mode__text small {
 	color: var(--bde-muted);
-	font-size: 13.5px;
+	font-size: 12.5px;
 }
 
-.bde-reg__links {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 14px;
-	margin-top: 12px;
+.bde-mode.is-active {
+	border-color: var(--bde-ink);
+	background: #fff;
+	box-shadow: 0 14px 28px -22px rgba(11, 13, 18, 0.7);
 }
 
-.bde-reg__or {
-	display: grid;
-	place-items: center;
+.bde-mode.is-active .bde-mode__icon {
+	background: var(--bde-accent);
+	color: #fff;
+	box-shadow: none;
 }
 
-.bde-reg__or span {
-	display: grid;
-	place-items: center;
-	width: 38px;
-	height: 38px;
-	border-radius: 50%;
-	background: var(--bde-paper);
-	color: var(--bde-muted);
-	font-size: 12px;
-	font-weight: 700;
-	text-transform: uppercase;
+.bde-mode:focus-within {
+	box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.25);
+}
+
+.bde-mode-pane[hidden] {
+	display: none;
+}
+
+.bde-mode-pane {
+	animation: bde-pane-in 0.25s ease-out;
+}
+
+@keyframes bde-pane-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+
+@media (max-width: 900px) {
+	.bde-modes {
+		grid-template-columns: 1fr;
+	}
 }
 
 .bde-warn {

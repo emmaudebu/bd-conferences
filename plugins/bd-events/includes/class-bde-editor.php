@@ -52,6 +52,8 @@ class BDE_Editor {
 		wp_enqueue_style( 'bde-editor', BDE_URL . 'assets/editor.css', array(), BDE_VERSION );
 		wp_enqueue_script( 'bde-editor', BDE_URL . 'assets/editor.js', array( 'jquery' ), BDE_VERSION, true );
 		wp_enqueue_script( 'bde-placeholders', BDE_URL . 'assets/placeholders.js', array(), BDE_VERSION, true );
+		BDE_Email_Editor::assets();
+		BDE_Form_Builder::assets();
 		wp_localize_script(
 			'bde-editor',
 			'bdeEditor',
@@ -306,9 +308,21 @@ class BDE_Editor {
 	}
 
 	private static function section_registration( $post, $e ) {
-		global $wpdb;
-		$has_ff = class_exists( '\FluentForm\App\Models\Form' );
-		$forms  = $has_ff ? $wpdb->get_results( "SELECT id, title FROM {$wpdb->prefix}fluentform_forms WHERE status = 'published' ORDER BY id DESC" ) : array();
+		$mode   = (string) get_post_meta( $post->ID, '_bde_reg_mode', true );
+		$fields = bde_event_fields( $post->ID );
+		if ( '' === $mode ) {
+			// New events start with a form; older ones keep their external link.
+			$mode = $e['external_url'] ? 'external' : 'form';
+		}
+		if ( 'form' === $mode && ! $fields && 'auto-draft' === $post->post_status ) {
+			$fields = BDE_Forms::presets()['basic']['fields'];
+		}
+		$submit = (string) get_post_meta( $post->ID, '_bde_submit_label', true );
+		$modes  = array(
+			'form'     => array( __( 'Form on the event page', 'bd-events' ), __( 'Choose the fields people fill in.', 'bd-events' ), '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>' ),
+			'external' => array( __( 'External ticket link', 'bd-events' ), __( 'Send people to another site.', 'bd-events' ), '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>' ),
+			'none'     => array( __( 'No registration', 'bd-events' ), __( 'Information only.', 'bd-events' ), '<circle cx="12" cy="12" r="9"/><path d="M6 18L18 6"/>' ),
+		);
 		?>
 		<section class="bde-card" id="bde-registration">
 			<?php self::card_head( '04', __( 'Registration & tickets', 'bd-events' ), __( 'How people sign up, and what it costs.', 'bd-events' ) ); ?>
@@ -318,48 +332,32 @@ class BDE_Editor {
 				<input type="text" id="bde_price" name="bde_price" value="<?php echo esc_attr( $e['price'] ); ?>" placeholder="<?php esc_attr_e( 'Free', 'bd-events' ); ?>" data-preview="price">
 			</div>
 
-			<div class="bde-reg">
-				<div class="bde-reg__option">
-					<div class="bde-reg__icon" aria-hidden="true">
-						<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-					</div>
-					<div class="bde-reg__body">
-						<strong><?php esc_html_e( 'Registration form', 'bd-events' ); ?></strong>
-						<p><?php esc_html_e( 'Build the form in Fluent Forms with any fields you need. Registrants appear on the organiser dashboard.', 'bd-events' ); ?></p>
-						<?php if ( ! $has_ff ) : ?>
-							<p class="bde-warn"><?php esc_html_e( 'Activate Fluent Forms to attach a registration form.', 'bd-events' ); ?></p>
-						<?php else : ?>
-							<select id="bde_form_id" name="bde_form_id" aria-label="<?php esc_attr_e( 'Registration form', 'bd-events' ); ?>">
-								<option value="0"><?php esc_html_e( 'No form', 'bd-events' ); ?></option>
-								<?php foreach ( $forms as $form ) : ?>
-									<option value="<?php echo (int) $form->id; ?>" <?php selected( $e['form_id'], (int) $form->id ); ?>><?php echo esc_html( $form->title ); ?></option>
-								<?php endforeach; ?>
-							</select>
-							<div class="bde-reg__links">
-								<a class="bde-btn bde-btn--soft" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=bde_create_form&event=' . $post->ID ), 'bde_create_form_' . $post->ID ) ); ?>" data-bde-create-form><?php esc_html_e( '+ Create a new form', 'bd-events' ); ?></a>
-								<?php if ( $e['form_id'] ) : ?>
-									<a class="bde-link" href="<?php echo esc_url( admin_url( 'admin.php?page=fluent_forms&route=editor&form_id=' . $e['form_id'] ) ); ?>" target="_blank"><?php esc_html_e( 'Edit form fields ↗', 'bd-events' ); ?></a>
-								<?php endif; ?>
-							</div>
-						<?php endif; ?>
-					</div>
-				</div>
+			<div class="bde-modes" role="radiogroup" aria-label="<?php esc_attr_e( 'How people register', 'bd-events' ); ?>" data-bde-modes>
+				<?php foreach ( $modes as $value => $mode_info ) : ?>
+					<label class="bde-mode<?php echo $mode === $value ? ' is-active' : ''; ?>">
+						<input type="radio" name="bde_reg_mode" value="<?php echo esc_attr( $value ); ?>" <?php checked( $mode, $value ); ?>>
+						<span class="bde-mode__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?php echo $mode_info[2]; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed SVG paths. ?></svg></span>
+						<span class="bde-mode__text"><strong><?php echo esc_html( $mode_info[0] ); ?></strong><small><?php echo esc_html( $mode_info[1] ); ?></small></span>
+					</label>
+				<?php endforeach; ?>
+			</div>
 
-				<div class="bde-reg__or"><span><?php esc_html_e( 'or', 'bd-events' ); ?></span></div>
-
-				<div class="bde-reg__option">
-					<div class="bde-reg__icon" aria-hidden="true">
-						<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
-					</div>
-					<div class="bde-reg__body">
-						<strong><?php esc_html_e( 'External ticket link', 'bd-events' ); ?></strong>
-						<p><?php esc_html_e( 'Send people to another site to register, used when no form is selected.', 'bd-events' ); ?></p>
-						<input type="url" id="bde_external_url" name="bde_external_url" value="<?php echo esc_attr( $e['external_url'] ); ?>" placeholder="https://" aria-label="<?php esc_attr_e( 'External registration link', 'bd-events' ); ?>">
-					</div>
+			<div class="bde-mode-pane" data-bde-mode-pane="form" <?php echo 'form' === $mode ? '' : 'hidden'; ?>>
+				<?php BDE_Form_Builder::render( $fields, 'bde_fields', true ); ?>
+				<div class="bde-field bde-field--narrow bde-field--spaced">
+					<label for="bde_submit_label"><?php esc_html_e( 'Button text', 'bd-events' ); ?></label>
+					<input type="text" id="bde_submit_label" name="bde_submit_label" value="<?php echo esc_attr( $submit ); ?>" placeholder="<?php esc_attr_e( 'Register now', 'bd-events' ); ?>">
 				</div>
 			</div>
 
-			<label class="bde-switch bde-switch--danger">
+			<div class="bde-mode-pane" data-bde-mode-pane="external" <?php echo 'external' === $mode ? '' : 'hidden'; ?>>
+				<div class="bde-field">
+					<label for="bde_external_url"><?php esc_html_e( 'Registration link', 'bd-events' ); ?></label>
+					<input type="url" id="bde_external_url" name="bde_external_url" value="<?php echo esc_attr( $e['external_url'] ); ?>" placeholder="https://">
+				</div>
+			</div>
+
+			<label class="bde-switch bde-switch--danger bde-field--spaced">
 				<input type="checkbox" name="bde_reg_closed" value="1" <?php checked( $e['manual_close'] ); ?>>
 				<span class="bde-switch__track" aria-hidden="true"></span>
 				<span class="bde-switch__text"><strong><?php esc_html_e( 'Close registration now', 'bd-events' ); ?></strong><small><?php esc_html_e( 'Stop new sign-ups before the event ends, e.g. when it sells out.', 'bd-events' ); ?></small></span>
@@ -397,6 +395,7 @@ class BDE_Editor {
 				<label for="bde_confirm_message"><?php esc_html_e( 'Message', 'bd-events' ); ?></label>
 				<textarea id="bde_confirm_message" name="bde_confirm_message" rows="3" data-bde-ph-target placeholder="<?php echo esc_attr( $defaults['popup_message'] ); ?>"><?php echo esc_textarea( $value( '_bde_confirm_message' ) ); ?></textarea>
 			</div>
+			<?php BDE_Confirmations::placeholder_help(); ?>
 
 			<h3 class="bde-subhead"><?php esc_html_e( 'Auto-reply email', 'bd-events' ); ?></h3>
 			<label class="bde-switch">
@@ -406,13 +405,24 @@ class BDE_Editor {
 			</label>
 			<div class="bde-field bde-field--spaced">
 				<label for="bde_autoreply_subject"><?php esc_html_e( 'Subject', 'bd-events' ); ?></label>
-				<input type="text" id="bde_autoreply_subject" name="bde_autoreply_subject" data-bde-ph-target value="<?php echo esc_attr( $value( '_bde_autoreply_subject' ) ); ?>" placeholder="<?php echo esc_attr( $defaults['email_subject'] ); ?>">
+				<input type="text" id="bde_autoreply_subject" name="bde_autoreply_subject" data-bde-ph-target data-bde-mail-subject value="<?php echo esc_attr( $value( '_bde_autoreply_subject' ) ); ?>" placeholder="<?php echo esc_attr( $defaults['email_subject'] ); ?>">
 			</div>
-			<div class="bde-field">
-				<label for="bde_autoreply_message"><?php esc_html_e( 'Message', 'bd-events' ); ?></label>
-				<textarea id="bde_autoreply_message" name="bde_autoreply_message" rows="9" data-bde-ph-target placeholder="<?php echo esc_attr( $defaults['email_message'] ); ?>"><?php echo esc_textarea( $value( '_bde_autoreply_message' ) ); ?></textarea>
-			</div>
-			<?php BDE_Confirmations::placeholder_help(); ?>
+			<?php
+			$format = (string) get_post_meta( $post->ID, '_bde_autoreply_format', true );
+			BDE_Email_Editor::render(
+				array(
+					'id'           => 'bde_autoreply_message',
+					'format_name'  => 'bde_autoreply_format',
+					'message_name' => 'bde_autoreply_message',
+					'html_name'    => 'bde_autoreply_html',
+					'format'       => '' === $format ? $defaults['email_format'] : $format,
+					'message'      => $value( '_bde_autoreply_message' ),
+					'html'         => $value( '_bde_autoreply_html' ),
+					'event_id'     => $post->ID,
+					'default'      => wpautop( $defaults['email_message'] ),
+				)
+			);
+			?>
 		</section>
 		<?php
 	}

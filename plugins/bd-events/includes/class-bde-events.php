@@ -11,8 +11,6 @@ class BDE_Events {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'save_post_' . BDE_POST_TYPE, array( __CLASS__, 'save' ), 10, 2 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'admin_assets' ) );
-		add_action( 'admin_post_bde_create_form', array( __CLASS__, 'create_form' ) );
-		add_action( 'admin_notices', array( __CLASS__, 'admin_notices' ) );
 
 		add_filter( 'manage_' . BDE_POST_TYPE . '_posts_columns', array( __CLASS__, 'columns' ) );
 		add_action( 'manage_' . BDE_POST_TYPE . '_posts_custom_column', array( __CLASS__, 'column' ), 10, 2 );
@@ -135,8 +133,16 @@ class BDE_Events {
 		}
 		update_post_meta( $post_id, '_bde_external_url', isset( $_POST['bde_external_url'] ) ? esc_url_raw( wp_unslash( $_POST['bde_external_url'] ) ) : '' );
 
-		if ( isset( $_POST['bde_form_id'] ) ) {
-			update_post_meta( $post_id, '_bde_form_id', absint( $_POST['bde_form_id'] ) );
+		if ( isset( $_POST['bde_reg_mode'] ) ) {
+			$mode = sanitize_key( wp_unslash( $_POST['bde_reg_mode'] ) );
+			update_post_meta( $post_id, '_bde_reg_mode', in_array( $mode, array( 'form', 'external', 'none' ), true ) ? $mode : 'form' );
+		}
+		if ( ! empty( $_POST['bde_fields_present'] ) ) {
+			$fields = BDE_Forms::sanitize_fields( isset( $_POST['bde_fields'] ) ? wp_unslash( $_POST['bde_fields'] ) : '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_fields().
+			update_post_meta( $post_id, '_bde_fields', wp_slash( wp_json_encode( $fields ) ) );
+		}
+		if ( isset( $_POST['bde_submit_label'] ) ) {
+			update_post_meta( $post_id, '_bde_submit_label', sanitize_text_field( wp_unslash( $_POST['bde_submit_label'] ) ) );
 		}
 
 		self::save_flag( $post_id, '_bde_featured', ! empty( $_POST['bde_featured'] ) );
@@ -161,7 +167,9 @@ class BDE_Events {
 			update_post_meta( $post_id, '_bde_confirm_message', isset( $_POST['bde_confirm_message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['bde_confirm_message'] ) ) : '' );
 			update_post_meta( $post_id, '_bde_autoreply', empty( $_POST['bde_autoreply'] ) ? '0' : '1' );
 			update_post_meta( $post_id, '_bde_autoreply_subject', isset( $_POST['bde_autoreply_subject'] ) ? sanitize_text_field( wp_unslash( $_POST['bde_autoreply_subject'] ) ) : '' );
-			update_post_meta( $post_id, '_bde_autoreply_message', isset( $_POST['bde_autoreply_message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['bde_autoreply_message'] ) ) : '' );
+			update_post_meta( $post_id, '_bde_autoreply_format', isset( $_POST['bde_autoreply_format'] ) && 'html' === $_POST['bde_autoreply_format'] ? 'html' : 'visual' );
+			update_post_meta( $post_id, '_bde_autoreply_message', isset( $_POST['bde_autoreply_message'] ) ? wp_kses_post( wp_unslash( $_POST['bde_autoreply_message'] ) ) : '' );
+			update_post_meta( $post_id, '_bde_autoreply_html', isset( $_POST['bde_autoreply_html'] ) ? BDE_Mailer::sanitize_html( wp_unslash( $_POST['bde_autoreply_html'] ) ) : '' );
 		}
 
 		// "+ New type" field on the event screen.
@@ -182,49 +190,6 @@ class BDE_Events {
 			update_post_meta( $post_id, $key, '1' );
 		} else {
 			delete_post_meta( $post_id, $key );
-		}
-	}
-
-	/**
-	 * Create a Fluent Form from the built-in event registration template and attach it to the event.
-	 */
-	public static function create_form() {
-		$event_id = isset( $_GET['event'] ) ? absint( $_GET['event'] ) : 0;
-		check_admin_referer( 'bde_create_form_' . $event_id );
-		if ( ! $event_id || ! current_user_can( 'edit_post', $event_id ) || ! class_exists( '\FluentForm\App\Services\Form\FormService' ) ) {
-			wp_die( esc_html__( 'You cannot create a form for this event.', 'bd-events' ) );
-		}
-
-		$title   = sprintf( /* translators: %s: event title */ __( 'Registration – %s', 'bd-events' ), get_the_title( $event_id ) );
-		$service = new \FluentForm\App\Services\Form\FormService();
-		$form    = null;
-		foreach ( array( 'event_registration_form', 'blank_form' ) as $template ) {
-			try {
-				$form = $service->store(
-					array(
-						'title'      => $title,
-						'predefined' => $template,
-						'type'       => 'form',
-					)
-				);
-				break;
-			} catch ( \Exception $e ) {
-				$form = null;
-			}
-		}
-		if ( ! $form ) {
-			wp_safe_redirect( add_query_arg( 'bde_notice', 'form_failed', get_edit_post_link( $event_id, 'url' ) ) );
-			exit;
-		}
-
-		update_post_meta( $event_id, '_bde_form_id', (int) $form->id );
-		wp_safe_redirect( admin_url( 'admin.php?page=fluent_forms&route=editor&form_id=' . (int) $form->id ) );
-		exit;
-	}
-
-	public static function admin_notices() {
-		if ( isset( $_GET['bde_notice'] ) && 'form_failed' === $_GET['bde_notice'] ) {
-			echo '<div class="notice notice-error"><p>' . esc_html__( 'The registration form could not be created. Create it in Fluent Forms and select it on the event.', 'bd-events' ) . '</p></div>';
 		}
 	}
 
