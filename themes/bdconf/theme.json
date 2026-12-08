@@ -1,0 +1,119 @@
+{
+	"$schema": "https://schemas.wp.org/wp/6.5/theme.json",
+	"version": 2,
+	"settings": {
+		"appearanceTools": true,
+		"layout": {
+			"contentSize": "760px",
+			"wideSize": "1240px"
+		},
+		"color": {
+			"defaultPalette": false,
+			"defaultGradients": false,
+			"palette": [
+				{
+					"slug": "ink",
+					"name": "Ink",
+					"color": "#0b0d12"
+				},
+				{
+					"slug": "paper",
+					"name": "Paper",
+					"color": "#f5f1ea"
+				},
+				{
+					"slug": "white",
+					"name": "White",
+					"color": "#ffffff"
+				},
+				{
+					"slug": "accent",
+					"name": "BusinessDay red",
+					"color": "#c8102e"
+				},
+				{
+					"slug": "accent-dark",
+					"name": "Deep red",
+					"color": "#9e0b23"
+				},
+				{
+					"slug": "muted",
+					"name": "Muted",
+					"color": "#5b6170"
+				}
+			]
+		},
+		"typography": {
+			"fontFamilies": [
+				{
+					"slug": "sans",
+					"name": "Archivo",
+					"fontFamily": "\"Archivo\", system-ui, sans-serif"
+				},
+				{
+					"slug": "display",
+					"name": "Big Shoulders",
+					"fontFamily": "\"Big Shoulders\", \"Archivo Narrow\", Impact, sans-serif"
+				}
+			],
+			"fontSizes": [
+				{
+					"slug": "small",
+					"name": "Small",
+					"size": "14px"
+				},
+				{
+					"slug": "medium",
+					"name": "Medium",
+					"size": "17px"
+				},
+				{
+					"slug": "large",
+					"name": "Large",
+					"size": "22px"
+				},
+				{
+					"slug": "x-large",
+					"name": "Extra large",
+					"size": "clamp(28px, 3.4vw, 44px)"
+				}
+			]
+		},
+		"spacing": {
+			"units": [
+				"px",
+				"rem",
+				"%",
+				"vw"
+			]
+		}
+	},
+	"styles": {
+		"spacing": {
+			"blockGap": "1.25rem"
+		},
+		"elements": {
+			"button": {
+				"color": {
+					"background": "var(--wp--preset--color--accent)",
+					"text": "#ffffff"
+				},
+				"border": {
+					"radius": "999px"
+				},
+				"typography": {
+					"fontWeight": "700",
+					"fontSize": "15px"
+				},
+				"spacing": {
+					"padding": {
+						"top": "14px",
+						"bottom": "14px",
+						"left": "24px",
+						"right": "24px"
+					}
+				}
+			}
+		}
+	}
+}

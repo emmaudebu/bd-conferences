@@ -5,10 +5,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BDC_VERSION', '1.0.0' );
+define( 'BDC_VERSION', '1.5.7' );
 
 require_once get_template_directory() . '/inc/template-tags.php';
 require_once get_template_directory() . '/inc/customizer.php';
+require_once get_template_directory() . '/inc/hero-settings.php';
 
 add_action(
 	'after_setup_theme',
@@ -31,6 +32,10 @@ add_action(
 			)
 		);
 
+		add_theme_support( 'editor-styles' );
+		add_editor_style( array( 'https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..100,400..800;1,100,400&family=Big+Shoulders:opsz,wght@10..72,600..900&display=swap', 'assets/css/main.css' ) );
+		add_post_type_support( 'page', 'excerpt' );
+
 		add_image_size( 'bdc-card', 720, 480, true );
 		add_image_size( 'bdc-wide', 1600, 900, true );
 
@@ -46,7 +51,7 @@ add_action(
 add_action(
 	'wp_enqueue_scripts',
 	function () {
-		wp_enqueue_style( 'bdc-fonts', 'https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap', array(), null );
+		wp_enqueue_style( 'bdc-fonts', 'https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..100,400..800;1,100,400&family=Big+Shoulders:opsz,wght@10..72,600..900&display=swap', array(), null );
 		wp_enqueue_style( 'bdc-main', get_template_directory_uri() . '/assets/css/main.css', array( 'bdc-fonts' ), BDC_VERSION );
 		wp_enqueue_script( 'bdc-main', get_template_directory_uri() . '/assets/js/main.js', array(), BDC_VERSION, true );
 	}
@@ -96,13 +101,34 @@ add_action(
 				),
 			)
 		);
+		// Events search box. Uses its own "q" so the page stays an events archive, not search results.
+		$search = trim( sanitize_text_field( (string) $query->get( 'q' ) ) );
+		if ( '' !== $search ) {
+			$query->set( 'bdc_search', $search );
+		}
 	}
+);
+
+add_filter(
+	'posts_where',
+	function ( $where, $query ) {
+		$search = $query->get( 'bdc_search' );
+		if ( $search ) {
+			global $wpdb;
+			$like   = '%' . $wpdb->esc_like( $search ) . '%';
+			$where .= $wpdb->prepare( " AND ({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s OR {$wpdb->posts}.post_content LIKE %s)", $like, $like, $like );
+		}
+		return $where;
+	},
+	10,
+	2
 );
 
 add_filter(
 	'query_vars',
 	function ( $vars ) {
 		$vars[] = 'when';
+		$vars[] = 'q';
 		return $vars;
 	}
 );
@@ -114,6 +140,57 @@ add_filter(
 			$classes[] = 'is-home';
 		}
 		return $classes;
+	}
+);
+
+/**
+ * Block style variations the page designs are built from; editors pick them in the Styles panel.
+ */
+add_action(
+	'init',
+	function () {
+		$styles = array(
+			'core/group'     => array(
+				'section-paper' => __( 'Paper section', 'bdconf' ),
+				'section-ink'   => __( 'Dark section', 'bdconf' ),
+				'section-plain' => __( 'Plain section', 'bdconf' ),
+				'card'          => __( 'Card', 'bdconf' ),
+			),
+			'core/columns'    => array(
+				'cards'    => __( 'Cards', 'bdconf' ),
+				'numbered' => __( 'Numbered cards', 'bdconf' ),
+				'steps'    => __( 'Steps', 'bdconf' ),
+			),
+			'core/list'       => array(
+				'checks' => __( 'Checklist', 'bdconf' ),
+			),
+			'core/gallery'    => array(
+				'logos'  => __( 'Logo wall', 'bdconf' ),
+				'mosaic' => __( 'Mosaic', 'bdconf' ),
+			),
+			'core/paragraph'  => array(
+				'lead'      => __( 'Lead', 'bdconf' ),
+				'eyebrow'   => __( 'Eyebrow', 'bdconf' ),
+				'statement' => __( 'Statement', 'bdconf' ),
+			),
+			'core/media-text' => array(
+				'framed' => __( 'Framed photo', 'bdconf' ),
+			),
+			'core/heading'   => array(
+				'display' => __( 'Display', 'bdconf' ),
+			),
+		);
+		foreach ( $styles as $block => $variations ) {
+			foreach ( $variations as $name => $label ) {
+				register_block_style(
+					$block,
+					array(
+						'name'  => $name,
+						'label' => $label,
+					)
+				);
+			}
+		}
 	}
 );
 

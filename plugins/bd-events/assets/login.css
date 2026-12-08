@@ -1,0 +1,290 @@
+/* BusinessDay sign-in page: photo on the left, sign-in panel on the right. */
+
+body.login {
+	--bd-ink: #0b0d12;
+	--bd-paper: #f4f0e8;
+	--bd-line: #e4ddd0;
+	--bd-muted: #646a77;
+	--bd-accent: #c8102e;
+	--bd-accent-dark: #9e0b23;
+	--bd-display: "Big Shoulders", "Archivo Narrow", Impact, sans-serif;
+	--bd-sans: "Archivo", -apple-system, "Segoe UI", sans-serif;
+	display: block;
+	min-height: 100vh;
+	background: var(--bd-ink);
+	color: var(--bd-ink);
+	font-family: var(--bd-sans);
+}
+
+/* Left: photo with brand message */
+
+.bd-login-hero {
+	position: fixed;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	right: min(520px, 100%);
+	overflow: hidden;
+	display: flex;
+	align-items: flex-end;
+	isolation: isolate;
+}
+
+.bd-login-hero__img {
+	position: absolute;
+	inset: 0;
+	z-index: -2;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.bd-login-hero::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background:
+		linear-gradient(0deg, rgba(11, 13, 18, 0.95) 0%, rgba(11, 13, 18, 0.55) 45%, rgba(11, 13, 18, 0.35) 100%);
+}
+
+.bd-login-hero::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	width: 10px;
+	background: var(--bd-accent);
+}
+
+.bd-login-hero__content {
+	max-width: 720px;
+	padding: 64px 72px;
+	color: #fff;
+}
+
+.bd-login-hero__logo {
+	display: block;
+	width: auto;
+	max-width: 220px;
+	max-height: 64px;
+	margin-bottom: 40px;
+}
+
+.bd-login-hero__name {
+	margin: 0 0 32px;
+	font-family: var(--bd-display);
+	font-size: 28px;
+	font-weight: 900;
+	text-transform: uppercase;
+}
+
+.bd-login-hero__title {
+	margin: 0 0 18px;
+	font-family: var(--bd-display);
+	font-size: clamp(48px, 6vw, 96px);
+	font-weight: 900;
+	line-height: 0.86;
+	text-transform: uppercase;
+}
+
+.bd-login-hero__text {
+	max-width: 44ch;
+	margin: 0;
+	color: rgba(255, 255, 255, 0.75);
+	font-size: 17px;
+}
+
+/* Right: sign-in panel */
+
+#login {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: min(520px, 100%);
+	margin: 0;
+	padding: 72px 56px 40px;
+	overflow-y: auto;
+	background: var(--bd-paper);
+}
+
+.login h1 {
+	margin-bottom: 8px;
+	text-align: left;
+}
+
+.login h1 a {
+	width: auto;
+	height: auto;
+	margin: 0;
+	background: none;
+	color: var(--bd-ink);
+	font-family: var(--bd-display);
+	font-size: 56px;
+	font-weight: 900;
+	line-height: 0.9;
+	text-indent: 0;
+	text-transform: uppercase;
+	pointer-events: none;
+}
+
+.login h1::after {
+	content: "";
+	display: block;
+	width: 40px;
+	height: 4px;
+	margin: 18px 0 8px;
+	background: var(--bd-accent);
+}
+
+.login form {
+	margin-top: 20px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	overflow: visible;
+}
+
+.login label {
+	color: var(--bd-ink);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.login form .input,
+.login input[type="text"],
+.login input[type="password"],
+.login input[type="email"] {
+	min-height: 52px;
+	margin: 6px 0 18px;
+	padding: 0 16px;
+	border: 1.5px solid var(--bd-line);
+	border-radius: 12px;
+	background: #fff;
+	font-family: var(--bd-sans);
+	font-size: 16px;
+	box-shadow: none;
+}
+
+.login form .input:focus,
+.login input:focus {
+	border-color: var(--bd-ink);
+	box-shadow: 0 0 0 4px rgba(200, 16, 46, 0.15);
+	outline: none;
+}
+
+.login .button.wp-hide-pw {
+	height: 52px;
+	margin-top: 6px;
+	color: var(--bd-muted);
+}
+
+.login .forgetmenot {
+	margin: 4px 0 20px;
+}
+
+.login .forgetmenot label {
+	font-weight: 500;
+}
+
+.login input[type="checkbox"]:checked::before {
+	content: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2020%2020%27%3E%3Cpath%20d%3D%27M14.83%204.89l1.34.94-5.81%208.38H9.02L5.78%209.67l1.34-1.25%202.57%202.4z%27%20fill%3D%27%23c8102e%27%2F%3E%3C%2Fsvg%3E");
+}
+
+.login .button-primary,
+.login .submit .button-primary {
+	float: none;
+	width: 100%;
+	min-height: 52px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--bd-accent);
+	font-family: var(--bd-sans);
+	font-size: 16px;
+	font-weight: 700;
+	box-shadow: none;
+	text-shadow: none;
+}
+
+.login .button-primary:hover,
+.login .button-primary:focus {
+	background: var(--bd-accent-dark);
+}
+
+.login p.submit {
+	clear: both;
+}
+
+.login #nav,
+.login #backtoblog {
+	margin: 20px 0 0;
+	padding: 0;
+	font-size: 14px;
+}
+
+.login #nav a,
+.login #backtoblog a {
+	color: var(--bd-ink);
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.login #nav a:hover,
+.login #backtoblog a:hover {
+	color: var(--bd-accent);
+}
+
+.login .message,
+.login .notice,
+.login #login_error {
+	margin: 16px 0 0;
+	border: 0;
+	border-left: 4px solid var(--bd-ink);
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 0 0 1px var(--bd-line);
+}
+
+.login #login_error,
+.login .notice-error {
+	border-left-color: var(--bd-accent);
+}
+
+.login .privacy-policy-page-link {
+	margin: 32px 0 0;
+	text-align: left;
+}
+
+.login .language-switcher {
+	position: fixed;
+	right: 56px;
+	bottom: 24px;
+	width: min(408px, calc(100% - 112px));
+	padding: 0;
+}
+
+/* Phones: panel only, photo hidden */
+
+@media (max-width: 900px) {
+	.bd-login-hero {
+		display: none;
+	}
+
+	#login {
+		position: static;
+		width: 100%;
+		min-height: 100vh;
+		padding: 56px 24px;
+	}
+
+	.login .language-switcher {
+		position: static;
+		width: auto;
+		padding: 0 24px 24px;
+		background: var(--bd-paper);
+	}
+}

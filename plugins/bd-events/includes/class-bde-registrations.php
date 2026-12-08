@@ -10,6 +10,22 @@ class BDE_Registrations {
 	public static function init() {
 		add_filter( 'fluentform/validation_errors', array( __CLASS__, 'block_closed' ), 10, 3 );
 		add_action( 'fluentform/submission_inserted', array( __CLASS__, 'record' ), 20, 3 );
+		add_filter( 'fluentform/submission_confirmation', array( __CLASS__, 'confirmation_data' ), 10, 5 );
+	}
+
+	/**
+	 * Hand the registrant's name and email back with the success response, for the thank-you popup.
+	 */
+	public static function confirmation_data( $return_data, $form, $confirmation, $insert_id, $form_data ) {
+		if ( is_array( $return_data ) && self::resolve_event( $form_data, $form->id ) ) {
+			$contact             = bde_extract_contact( (array) $form_data, $form->id );
+			$return_data['bde'] = array(
+				'first_name' => isset( $contact['first_name'] ) ? $contact['first_name'] : '',
+				'last_name'  => isset( $contact['last_name'] ) ? $contact['last_name'] : '',
+				'email'      => isset( $contact['email'] ) ? $contact['email'] : '',
+			);
+		}
+		return $return_data;
 	}
 
 	/**
@@ -49,7 +65,7 @@ class BDE_Registrations {
 			return;
 		}
 
-		$contact = bde_extract_contact( (array) $form_data );
+		$contact = bde_extract_contact( (array) $form_data, $form->id );
 
 		global $wpdb;
 		$wpdb->replace(

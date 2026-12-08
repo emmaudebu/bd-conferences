@@ -62,6 +62,16 @@ class BDE_Importer {
 			wp_die( esc_html__( 'Not allowed.', 'bd-events' ) );
 		}
 
+		$count = self::run();
+
+		wp_safe_redirect( admin_url( 'edit.php?post_type=' . BDE_POST_TYPE . '&page=bde-import&imported=' . $count ) );
+		exit;
+	}
+
+	/**
+	 * Copy every not-yet-imported Evacon event. Returns the number imported.
+	 */
+	public static function run() {
 		$count = 0;
 		foreach ( self::pending_ids() as $old_id ) {
 			$old = get_post( $old_id );
@@ -107,8 +117,7 @@ class BDE_Importer {
 			++$count;
 		}
 
-		wp_safe_redirect( admin_url( 'edit.php?post_type=' . BDE_POST_TYPE . '&page=bde-import&imported=' . $count ) );
-		exit;
+		return $count;
 	}
 
 	private static function timestamp( $date, $time, $default_time ) {

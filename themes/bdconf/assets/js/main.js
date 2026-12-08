@@ -1,6 +1,208 @@
 ( function () {
 	'use strict';
 
+	var prefersReduced = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+
+	// Scroll reveal: sections, cards and photos rise into view.
+	var revealTargets = document.querySelectorAll(
+		'.entry-content > *, .entry-content .wp-block-column, .entry-content .wp-block-gallery > figure, ' +
+		'.entry-content .awardees li, .entry-content .gallery-index > .wp-block-group, .ecard, .sibling, .speaker, .highlight'
+	);
+	if ( revealTargets.length && 'IntersectionObserver' in window && ! prefersReduced ) {
+		document.documentElement.classList.add( 'has-reveal' );
+		var revealObserver = new IntersectionObserver( function ( entries ) {
+			entries.forEach( function ( entry ) {
+				if ( entry.isIntersecting ) {
+					entry.target.classList.add( 'is-in' );
+					revealObserver.unobserve( entry.target );
+				}
+			} );
+		}, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 } );
+		revealTargets.forEach( function ( el ) {
+			// Stagger siblings so rows ripple in.
+			var index = Array.prototype.indexOf.call( el.parentNode.children, el ) % 6;
+			el.style.setProperty( '--reveal-delay', ( index * 70 ) + 'ms' );
+			el.classList.add( 'reveal' );
+			revealObserver.observe( el );
+		} );
+	}
+
+	// Photo viewer for galleries: arrows, keys, swipe, thumbnails.
+	var galleryImages = document.querySelectorAll( '.entry-content .wp-block-gallery:not(.is-style-logos) figure img' );
+	if ( galleryImages.length ) {
+		var biggest = function ( img ) {
+			var best = img.currentSrc || img.src;
+			var width = 0;
+			( img.getAttribute( 'srcset' ) || '' ).split( ',' ).forEach( function ( item ) {
+				var parts = item.trim().split( /\s+/ );
+				var w = parseInt( parts[ 1 ], 10 ) || 0;
+				if ( w > width ) {
+					width = w;
+					best = parts[ 0 ];
+				}
+			} );
+			return best;
+		};
+
+		var box = document.createElement( 'div' );
+		box.className = 'lb';
+		box.hidden = true;
+		box.setAttribute( 'role', 'dialog' );
+		box.setAttribute( 'aria-modal', 'true' );
+		box.setAttribute( 'aria-label', 'Photo viewer' );
+		box.innerHTML =
+			'<div class="lb__top"><span class="lb__count"></span><button type="button" class="lb__close" aria-label="Close">' +
+			'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+			'<div class="lb__stage"><button type="button" class="lb__prev" aria-label="Previous photo">' +
+			'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>' +
+			'<img class="lb__img" alt="">' +
+			'<button type="button" class="lb__next" aria-label="Next photo">' +
+			'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div>' +
+			'<div class="lb__thumbs"></div>';
+		document.body.appendChild( box );
+
+		var lbImg = box.querySelector( '.lb__img' );
+		var lbCount = box.querySelector( '.lb__count' );
+		var lbThumbs = box.querySelector( '.lb__thumbs' );
+		var set = [];
+		var current = 0;
+		var opener = null;
+
+		var show = function ( index ) {
+			current = ( index + set.length ) % set.length;
+			lbImg.classList.add( 'is-loading' );
+			var next = new Image();
+			next.onload = function () {
+				lbImg.src = next.src;
+				lbImg.alt = set[ current ].alt || '';
+				lbImg.classList.remove( 'is-loading' );
+			};
+			next.src = biggest( set[ current ] );
+			lbCount.textContent = ( current + 1 ) + ' / ' + set.length;
+			Array.prototype.forEach.call( lbThumbs.children, function ( thumb, i ) {
+				thumb.classList.toggle( 'is-current', i === current );
+				if ( i === current ) {
+					thumb.scrollIntoView( { block: 'nearest', inline: 'center' } );
+				}
+			} );
+		};
+
+		var open = function ( img ) {
+			var gallery = img.closest( '.wp-block-gallery' );
+			set = Array.prototype.slice.call( gallery.querySelectorAll( 'figure img' ) );
+			lbThumbs.innerHTML = '';
+			set.forEach( function ( item, i ) {
+				var thumb = document.createElement( 'img' );
+				thumb.src = item.currentSrc || item.src;
+				thumb.alt = '';
+				thumb.addEventListener( 'click', function () {
+					show( i );
+				} );
+				lbThumbs.appendChild( thumb );
+			} );
+			opener = img;
+			box.hidden = false;
+			document.body.classList.add( 'lb-open' );
+			window.requestAnimationFrame( function () {
+				box.classList.add( 'is-open' );
+			} );
+			show( set.indexOf( img ) );
+			box.querySelector( '.lb__close' ).focus();
+		};
+
+		var close = function () {
+			box.classList.remove( 'is-open' );
+			document.body.classList.remove( 'lb-open' );
+			window.setTimeout( function () {
+				box.hidden = true;
+			}, 300 );
+			if ( opener ) {
+				opener.focus();
+			}
+		};
+
+		galleryImages.forEach( function ( img ) {
+			img.setAttribute( 'tabindex', '0' );
+			img.setAttribute( 'role', 'button' );
+			img.setAttribute( 'aria-label', 'Open photo' );
+			img.addEventListener( 'click', function () {
+				open( img );
+			} );
+			img.addEventListener( 'keydown', function ( event ) {
+				if ( event.key === 'Enter' || event.key === ' ' ) {
+					event.preventDefault();
+					open( img );
+				}
+			} );
+		} );
+
+		box.querySelector( '.lb__close' ).addEventListener( 'click', close );
+		box.querySelector( '.lb__prev' ).addEventListener( 'click', function () {
+			show( current - 1 );
+		} );
+		box.querySelector( '.lb__next' ).addEventListener( 'click', function () {
+			show( current + 1 );
+		} );
+		box.addEventListener( 'click', function ( event ) {
+			if ( event.target === box || event.target.classList.contains( 'lb__stage' ) ) {
+				close();
+			}
+		} );
+		document.addEventListener( 'keydown', function ( event ) {
+			if ( box.hidden ) {
+				return;
+			}
+			if ( event.key === 'Escape' ) {
+				close();
+			} else if ( event.key === 'ArrowRight' ) {
+				show( current + 1 );
+			} else if ( event.key === 'ArrowLeft' ) {
+				show( current - 1 );
+			}
+		} );
+
+		var touchX = null;
+		box.addEventListener( 'touchstart', function ( event ) {
+			touchX = event.touches[ 0 ].clientX;
+		}, { passive: true } );
+		box.addEventListener( 'touchend', function ( event ) {
+			if ( touchX === null ) {
+				return;
+			}
+			var dx = event.changedTouches[ 0 ].clientX - touchX;
+			if ( Math.abs( dx ) > 40 ) {
+				show( current + ( dx < 0 ? 1 : -1 ) );
+			}
+			touchX = null;
+		} );
+	}
+
+	// Awardee lists: search box and count.
+	document.querySelectorAll( '.entry-content .awardees' ).forEach( function ( list ) {
+		var items = Array.prototype.slice.call( list.children );
+		if ( items.length < 6 ) {
+			return;
+		}
+		var tools = document.createElement( 'div' );
+		tools.className = 'awardee-tools';
+		tools.innerHTML = '<input type="search" placeholder="Search awardees…" aria-label="Search awardees"><span></span>';
+		list.parentNode.insertBefore( tools, list );
+		var input = tools.querySelector( 'input' );
+		var count = tools.querySelector( 'span' );
+		var update = function () {
+			var term = input.value.trim().toLowerCase();
+			var shown = 0;
+			items.forEach( function ( item ) {
+				var match = term === '' || item.textContent.toLowerCase().indexOf( term ) !== -1;
+				item.hidden = ! match;
+				shown += match ? 1 : 0;
+			} );
+			count.textContent = shown === items.length ? items.length + ' awardees' : 'Showing ' + shown + ' of ' + items.length;
+		};
+		input.addEventListener( 'input', update );
+		update();
+	} );
+
 	// Header shadow once the page scrolls.
 	var header = document.querySelector( '[data-header]' );
 	if ( header ) {
@@ -61,6 +263,66 @@
 		tick();
 		window.setInterval( tick, 1000 );
 	}
+
+	// Numbers band: count up from zero when it scrolls into view.
+	var counters = document.querySelectorAll( '[data-count]' );
+	var reduceMotion = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+	if ( counters.length && 'IntersectionObserver' in window && ! reduceMotion ) {
+		var countUp = function ( el ) {
+			var parts = el.getAttribute( 'data-count' ).match( /^(\D*)([\d,]+)(.*)$/ );
+			if ( ! parts ) {
+				return;
+			}
+			var target = parseInt( parts[ 2 ].replace( /,/g, '' ), 10 );
+			var started = null;
+			var step = function ( now ) {
+				started = started || now;
+				var progress = Math.min( 1, ( now - started ) / 1400 );
+				var eased = 1 - Math.pow( 1 - progress, 3 );
+				el.textContent = parts[ 1 ] + Math.round( target * eased ).toLocaleString( 'en' ) + parts[ 3 ];
+				if ( progress < 1 ) {
+					window.requestAnimationFrame( step );
+				}
+			};
+			window.requestAnimationFrame( step );
+		};
+		var counterObserver = new IntersectionObserver( function ( entries ) {
+			entries.forEach( function ( entry ) {
+				if ( entry.isIntersecting ) {
+					countUp( entry.target );
+					counterObserver.unobserve( entry.target );
+				}
+			} );
+		}, { threshold: 0.6 } );
+		counters.forEach( function ( el ) {
+			counterObserver.observe( el );
+		} );
+	}
+
+	// Copy-link buttons.
+	document.querySelectorAll( '[data-copy]' ).forEach( function ( button ) {
+		button.addEventListener( 'click', function () {
+			var label = button.textContent;
+			var done = function () {
+				button.textContent = 'Copied';
+				window.setTimeout( function () {
+					button.textContent = label;
+				}, 2000 );
+			};
+			if ( navigator.clipboard ) {
+				navigator.clipboard.writeText( button.getAttribute( 'data-copy' ) ).then( done );
+			}
+		} );
+	} );
+
+	// Close the "Add to calendar" menu when clicking elsewhere.
+	document.addEventListener( 'click', function ( event ) {
+		document.querySelectorAll( 'details.dropdown[open]' ).forEach( function ( menu ) {
+			if ( ! menu.contains( event.target ) ) {
+				menu.removeAttribute( 'open' );
+			}
+		} );
+	} );
 
 	// Event type filter chips.
 	document.querySelectorAll( '[data-filter-group]' ).forEach( function ( group ) {

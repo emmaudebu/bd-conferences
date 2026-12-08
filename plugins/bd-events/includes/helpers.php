@@ -134,6 +134,61 @@ function bde_location( $event_id ) {
 }
 
 /**
+ * QR code linking to the event page, drawn in the browser by assets/qr.js,
+ * with PNG and SVG download buttons. Each event's code is unique because it
+ * encodes that event's own permalink.
+ */
+function bde_qr_code( $event_id, $class = '' ) {
+	if ( ! wp_script_is( 'bde-qr', 'registered' ) ) {
+		wp_register_script( 'bde-qrcode-lib', BDE_URL . 'assets/vendor/qrcode.min.js', array(), '1.4.4', true );
+		wp_register_script( 'bde-qr', BDE_URL . 'assets/qr.js', array( 'bde-qrcode-lib' ), BDE_VERSION, true );
+	}
+	wp_enqueue_script( 'bde-qr' );
+
+	$url  = get_permalink( $event_id );
+	$name = sanitize_title( get_the_title( $event_id ) ) . '-qr-code';
+	ob_start();
+	?>
+	<div class="bde-qr <?php echo esc_attr( $class ); ?>" data-bde-qr="<?php echo esc_url( $url ); ?>" data-bde-qr-name="<?php echo esc_attr( $name ); ?>">
+		<div class="bde-qr__code" data-bde-qr-code role="img" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: event title */ __( 'QR code linking to %s', 'bd-events' ), get_the_title( $event_id ) ) ); ?>"></div>
+		<div class="bde-qr__text">
+			<strong><?php esc_html_e( 'Scan to open this event', 'bd-events' ); ?></strong>
+			<small><?php esc_html_e( 'Share it, or print it on flyers and banners.', 'bd-events' ); ?></small>
+			<span class="bde-qr__actions">
+				<button type="button" data-bde-qr-download="png" hidden><?php esc_html_e( 'PNG', 'bd-events' ); ?></button>
+				<button type="button" data-bde-qr-download="svg" hidden><?php esc_html_e( 'SVG', 'bd-events' ); ?></button>
+			</span>
+		</div>
+	</div>
+	<?php
+	return ob_get_clean();
+}
+
+/**
+ * "Add to calendar" links: Google Calendar and a downloadable .ics file.
+ */
+function bde_calendar_links( $event_id ) {
+	$e = bde_get_event( $event_id );
+	if ( ! $e['start'] ) {
+		return array();
+	}
+	$end = $e['end'] ? $e['end'] : $e['start'] + HOUR_IN_SECONDS;
+	return array(
+		'google' => add_query_arg(
+			array(
+				'action'   => 'TEMPLATE',
+				'text'     => rawurlencode( get_the_title( $event_id ) ),
+				'dates'    => gmdate( 'Ymd\THis\Z', $e['start'] ) . '/' . gmdate( 'Ymd\THis\Z', $end ),
+				'location' => rawurlencode( bde_location( $event_id ) ),
+				'details'  => rawurlencode( get_permalink( $event_id ) ),
+			),
+			'https://calendar.google.com/calendar/render'
+		),
+		'ics'    => add_query_arg( 'ics', '1', get_permalink( $event_id ) ),
+	);
+}
+
+/**
  * @param array $args Extra WP_Query args.
  */
 function bde_query_events( $when = 'upcoming', $args = array() ) {
@@ -207,6 +262,69 @@ function bde_count_registrations( $event_id ) {
 	$s = $wpdb->prefix . 'fluentform_submissions';
 	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t r JOIN $s s ON s.id = r.entry_id WHERE r.event_id = %d AND s.status <> 'trashed'", $event_id ) );
+}
+
+function bde_has_submissions_table() {
+	static $has = null;
+	if ( null === $has ) {
+		global $wpdb;
+		$table = $wpdb->prefix . 'fluentform_submissions';
+		$has   = $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+	}
+	return $has;
+}
+
+/**
+ * SQL fragment limiting registrations to some events; null means all events.
+ */
+function bde_event_filter_sql( $event_ids ) {
+	return is_array( $event_ids ) ? ' AND r.event_id IN (' . implode( ',', array_map( 'intval', $event_ids ) ) . ')' : '';
+}
+
+/**
+ * Latest registrations, newest first.
+ *
+ * @param int|null[] $event_ids Limit to these events; null for all.
+ * @return array<int, array{name:string, email:string, event:int, time:int}>
+ */
+function bde_recent_registrations( $limit = 8, $event_ids = null ) {
+	if ( ! bde_has_submissions_table() || ( is_array( $event_ids ) && ! $event_ids ) ) {
+		return array();
+	}
+	global $wpdb;
+	$t = bde_table();
+	$s = $wpdb->prefix . 'fluentform_submissions';
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT r.event_id, r.created_at, s.form_id, s.response FROM $t r JOIN $s s ON s.id = r.entry_id WHERE s.status <> 'trashed'" . bde_event_filter_sql( $event_ids ) . ' ORDER BY r.id DESC LIMIT %d', $limit ) );
+	$out  = array();
+	foreach ( $rows as $row ) {
+		$response = json_decode( (string) $row->response, true );
+		$contact  = bde_extract_contact( is_array( $response ) ? $response : array(), $row->form_id );
+		$name     = trim( ( isset( $contact['first_name'] ) ? $contact['first_name'] : '' ) . ' ' . ( isset( $contact['last_name'] ) ? $contact['last_name'] : '' ) );
+		$out[]    = array(
+			'name'  => $name ? $name : ( isset( $contact['email'] ) ? $contact['email'] : __( 'Registrant', 'bd-events' ) ),
+			'email' => isset( $contact['email'] ) ? $contact['email'] : '',
+			'event' => (int) $row->event_id,
+			'time'  => strtotime( $row->created_at . ' UTC' ),
+		);
+	}
+	return $out;
+}
+
+/**
+ * Registrations since a timestamp.
+ *
+ * @param int|null[] $event_ids Limit to these events; null for all.
+ */
+function bde_count_registrations_since( $since, $event_ids = null ) {
+	if ( ! bde_has_submissions_table() || ( is_array( $event_ids ) && ! $event_ids ) ) {
+		return 0;
+	}
+	global $wpdb;
+	$t = bde_table();
+	$s = $wpdb->prefix . 'fluentform_submissions';
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t r JOIN $s s ON s.id = r.entry_id WHERE s.status <> 'trashed' AND r.created_at >= %s" . bde_event_filter_sql( $event_ids ), gmdate( 'Y-m-d H:i:s', $since ) ) );
 }
 
 function bde_is_event_admin( $user_id = 0 ) {
@@ -358,9 +476,30 @@ function bde_get_registrants( $event_id ) {
 }
 
 /**
- * Pull email and name out of a Fluent Forms response for FluentCRM.
+ * Pull email and name out of a Fluent Forms response.
+ *
+ * Name fields are found by type (first_name / last_name) or, for plain text fields,
+ * by a label such as "Your Name" or "Full name" (needs the form ID).
  */
-function bde_extract_contact( array $response ) {
+function bde_extract_contact( array $response, $form_id = 0 ) {
+	$contact = bde_extract_contact_by_key( $response );
+	if ( empty( $contact['first_name'] ) && $form_id ) {
+		foreach ( bde_form_field_labels( $form_id ) as $key => $label ) {
+			if ( isset( $response[ $key ] ) && is_string( $response[ $key ] ) && '' !== trim( $response[ $key ] )
+				&& preg_match( '/\bname\b/i', $label ) && ! preg_match( '/last|surname|company|organi[sz]ation|business|user|event|brand/i', $label ) ) {
+				$parts                 = preg_split( '/\s+/', trim( sanitize_text_field( $response[ $key ] ) ), 2 );
+				$contact['first_name'] = $parts[0];
+				if ( empty( $contact['last_name'] ) && isset( $parts[1] ) ) {
+					$contact['last_name'] = $parts[1];
+				}
+				break;
+			}
+		}
+	}
+	return $contact;
+}
+
+function bde_extract_contact_by_key( array $response ) {
 	$contact = array();
 	foreach ( $response as $key => $value ) {
 		if ( is_string( $value ) && is_email( $value ) && ( empty( $contact['email'] ) || false !== stripos( $key, 'email' ) ) ) {

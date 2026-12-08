@@ -22,10 +22,38 @@ class BDE_Mailer {
 		}
 
 		$subject = isset( $_POST['subject'] ) ? sanitize_text_field( wp_unslash( $_POST['subject'] ) ) : '';
-		$message = isset( $_POST['message'] ) ? wp_kses_post( wp_unslash( $_POST['message'] ) ) : '';
+		$format  = isset( $_POST['format'] ) && 'html' === $_POST['format'] ? 'html' : 'text';
+		if ( 'html' === $format ) {
+			$message = isset( $_POST['message_html'] ) ? self::sanitize_html( wp_unslash( $_POST['message_html'] ) ) : '';
+		} else {
+			$message = isset( $_POST['message_text'] ) ? wp_kses_post( wp_unslash( $_POST['message_text'] ) ) : '';
+		}
 
-		if ( '' === $subject || '' === trim( wp_strip_all_tags( $message ) ) || empty( $_POST['confirm'] ) ) {
-			BDE_Dashboard::flash( 'error', __( 'Add a subject and message, and tick the confirmation box.', 'bd-events' ) );
+		// Keep what was typed so a test send or a failed check never loses the draft.
+		self::save_draft( $event_id, $subject, $message, $format );
+
+		if ( '' === $subject || '' === trim( wp_strip_all_tags( $message ) ) ) {
+			BDE_Dashboard::flash( 'error', __( 'Add a subject and a message first.', 'bd-events' ) );
+			wp_safe_redirect( $back );
+			exit;
+		}
+
+		$body = 'html' === $format ? self::with_unsubscribe_footer( $message ) : wpautop( $message );
+
+		if ( ! empty( $_POST['bde_test'] ) ) {
+			$result = self::send_test( $event_id, $subject, $body, $format );
+			if ( is_wp_error( $result ) ) {
+				BDE_Dashboard::flash( 'error', $result->get_error_message() );
+			} else {
+				/* translators: %s: email address */
+				BDE_Dashboard::flash( 'success', sprintf( __( 'Test sent to %s. Check your inbox, then send it to everyone when you’re happy.', 'bd-events' ), $result ) );
+			}
+			wp_safe_redirect( $back );
+			exit;
+		}
+
+		if ( empty( $_POST['confirm'] ) ) {
+			BDE_Dashboard::flash( 'error', __( 'Tick the confirmation box to send this to all registrants.', 'bd-events' ) );
 			wp_safe_redirect( $back );
 			exit;
 		}
@@ -39,7 +67,7 @@ class BDE_Mailer {
 		}
 		set_transient( $lock, 1, MINUTE_IN_SECONDS );
 
-		$result = self::send( $event_id, $subject, wpautop( $message ) );
+		$result = self::send( $event_id, $subject, $body, $format );
 
 		if ( is_wp_error( $result ) ) {
 			delete_transient( $lock );
@@ -55,6 +83,7 @@ class BDE_Mailer {
 					'time'        => time(),
 				)
 			);
+			self::clear_draft( $event_id );
 			BDE_Dashboard::flash( 'success', __( 'Your email is on its way. FluentCRM is sending it to registrants now.', 'bd-events' ) );
 		}
 
@@ -62,10 +91,178 @@ class BDE_Mailer {
 		exit;
 	}
 
+	private static function draft_key( $event_id ) {
+		return 'bde_draft_' . get_current_user_id() . '_' . (int) $event_id;
+	}
+
+	private static function save_draft( $event_id, $subject, $message, $format ) {
+		set_transient(
+			self::draft_key( $event_id ),
+			array(
+				'subject' => $subject,
+				'message' => $message,
+				'format'  => $format,
+			),
+			DAY_IN_SECONDS
+		);
+	}
+
+	/**
+	 * Clean pasted email HTML: keep what email designs use (tables, inline styles,
+	 * <style> blocks, layout attributes), drop scripts, forms, frames and event handlers.
+	 */
+	public static function sanitize_html( $html ) {
+		$allowed = wp_kses_allowed_html( 'post' );
+		$layout  = array(
+			'align'       => true,
+			'valign'      => true,
+			'bgcolor'     => true,
+			'background'  => true,
+			'width'       => true,
+			'height'      => true,
+			'border'      => true,
+			'cellpadding' => true,
+			'cellspacing' => true,
+			'style'       => true,
+			'class'       => true,
+			'id'          => true,
+			'role'        => true,
+			'dir'         => true,
+		);
+		foreach ( array( 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'div', 'span', 'p', 'img', 'a', 'h1', 'h2', 'h3', 'h4', 'center', 'font', 'body' ) as $tag ) {
+			$allowed[ $tag ] = array_merge( isset( $allowed[ $tag ] ) ? $allowed[ $tag ] : array(), $layout );
+		}
+		$allowed['font']  = array_merge( $allowed['font'], array( 'color' => true, 'face' => true, 'size' => true ) );
+		$allowed['html']  = array( 'lang' => true, 'dir' => true, 'xmlns' => true );
+		$allowed['head']  = array();
+		$allowed['title'] = array();
+		$allowed['meta']  = array( 'name' => true, 'content' => true, 'charset' => true, 'http-equiv' => true );
+		$allowed['style'] = array( 'type' => true, 'media' => true );
+
+		// kses drops these tags but would leave their inner text behind, so remove them whole first.
+		$html = preg_replace( '#<(script|noscript|iframe|object|embed|form|select|textarea|button)\b[^>]*>.*?</\1\s*>#is', '', (string) $html );
+
+		return trim( wp_kses( $html, $allowed ) );
+	}
+
+	/**
+	 * FluentCRM sends raw HTML as-is, so add its unsubscribe footer when the design has none.
+	 */
+	public static function with_unsubscribe_footer( $html ) {
+		if ( preg_match( '/##crm\.(unsubscribe|manage_subscription)_url##|\{\{crm\.(unsubscribe|manage_subscription)_html|\{\{crm_global_email_footer\}\}/', $html ) ) {
+			return $html;
+		}
+		$footer = '<div style="max-width:600px;margin:24px auto 0;padding:16px;color:#646a77;font-family:Arial,sans-serif;font-size:12px;line-height:1.5;text-align:center">{{crm_global_email_footer}}</div>';
+		return false !== stripos( $html, '</body>' )
+			? preg_replace( '#</body>#i', $footer . '</body>', $html, 1 )
+			: $html . $footer;
+	}
+
+	private static function clear_draft( $event_id ) {
+		delete_transient( self::draft_key( $event_id ) );
+	}
+
+	/**
+	 * The organiser's unsent draft for an event, if any.
+	 *
+	 * @return array{subject:string, message:string}
+	 */
+	public static function get_draft( $event_id ) {
+		$draft = get_transient( self::draft_key( $event_id ) );
+		return is_array( $draft ) ? $draft : array(
+			'subject' => '',
+			'message' => '',
+		);
+	}
+
+	/**
+	 * Send the draft only to the signed-in organiser, through FluentCRM's own test email,
+	 * so it looks exactly like the real thing.
+	 *
+	 * @return string|WP_Error The address it was sent to.
+	 */
+	public static function send_test( $event_id, $subject, $html, $format = 'text' ) {
+		if ( ! BDE_CRM::available() || ! class_exists( '\FluentCrm\App\Services\Helper' ) ) {
+			return new WP_Error( 'bde_no_crm', __( 'FluentCRM is not active.', 'bd-events' ) );
+		}
+
+		// FluentCRM fills personalisation from a contact, so make sure this event's registrants are in it.
+		BDE_CRM::sync_event( $event_id );
+
+		$email = wp_get_current_user()->user_email;
+
+		// FluentCRM can't build a test without at least one contact; send a plain preview instead.
+		if ( ! \FluentCrm\App\Models\Subscriber::count() ) {
+			return self::send_plain_test( $email, $subject, $html, $format ) ? $email : new WP_Error( 'bde_test_failed', __( 'The test email could not be sent. Check the site’s email settings.', 'bd-events' ) );
+		}
+
+		$template = self::design_template( $format );
+		$result   = self::as_admin(
+			function () use ( $email, $subject, $html, $template ) {
+				return self::rest(
+					'/campaigns/send-test-email',
+					array(
+						'test_campaign' => 'yes',
+						'email'         => $email,
+						'campaign'      => array(
+							'email_subject'    => $subject,
+							'email_pre_header' => '',
+							'email_body'       => $html,
+							'design_template'  => $template,
+							'settings'         => array(
+								'template_config' => \FluentCrm\App\Services\Helper::getTemplateConfig( $template ),
+							),
+						),
+					)
+				);
+			}
+		);
+
+		return is_wp_error( $result ) ? $result : $email;
+	}
+
+	/**
+	 * Preview through wp_mail, used only while FluentCRM has no contacts yet.
+	 */
+	private static function send_plain_test( $email, $subject, $html, $format = 'text' ) {
+		$user  = wp_get_current_user();
+		$first = $user->first_name ? $user->first_name : $user->display_name;
+		$body  = strtr(
+			$html,
+			array(
+				'{{contact.first_name}}'      => $first,
+				'{{contact.last_name}}'       => $user->last_name,
+				'{{contact.full_name}}'       => $user->display_name,
+				'{{contact.email}}'           => $email,
+				'{{crm_global_email_footer}}' => esc_html__( 'Unsubscribe footer is added here in the real email.', 'bd-events' ),
+			)
+		);
+		// Pasted HTML is already a full design; send it as it is.
+		if ( 'html' === $format ) {
+			return wp_mail( $email, 'TEST: ' . $subject, $body, array( 'Content-Type: text/html; charset=UTF-8' ) );
+		}
+		$page = '<div style="background:#f4f0e8;padding:32px 16px;font-family:Arial,sans-serif">'
+			. '<div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;color:#0b0d12;font-size:16px;line-height:1.6">'
+			. $body
+			. '</div>'
+			. '<p style="max-width:600px;margin:16px auto 0;color:#646a77;font-size:12px;text-align:center">'
+			. esc_html__( 'Test preview. The real email uses your FluentCRM template and adds an unsubscribe link.', 'bd-events' )
+			. '</p></div>';
+
+		return wp_mail( $email, 'TEST: ' . $subject, $page, array( 'Content-Type: text/html; charset=UTF-8' ) );
+	}
+
 	/**
 	 * @return int|WP_Error FluentCRM campaign ID.
 	 */
-	public static function send( $event_id, $subject, $html ) {
+	/**
+	 * FluentCRM design: its standard template for written messages, raw HTML for pasted designs.
+	 */
+	private static function design_template( $format ) {
+		return 'html' === $format ? 'raw_html' : \FluentCrm\App\Services\Helper::getDefaultEmailTemplate();
+	}
+
+	public static function send( $event_id, $subject, $html, $format = 'text' ) {
 		if ( ! BDE_CRM::available() || ! class_exists( '\FluentCrm\App\Models\Campaign' ) ) {
 			return new WP_Error( 'bde_no_crm', __( 'FluentCRM is not active.', 'bd-events' ) );
 		}
@@ -78,9 +275,10 @@ class BDE_Mailer {
 
 		$campaign = \FluentCrm\App\Models\Campaign::create(
 			array(
-				'title'         => sprintf( '%s — %s', get_the_title( $event_id ), $subject ),
-				'email_subject' => $subject,
-				'email_body'    => $html,
+				'title'           => sprintf( '%s — %s', get_the_title( $event_id ), $subject ),
+				'email_subject'   => $subject,
+				'email_body'      => $html,
+				'design_template' => self::design_template( $format ),
 			)
 		);
 		if ( ! $campaign || ! $campaign->id ) {
@@ -165,12 +363,14 @@ class BDE_Mailer {
 		}
 		$response = rest_do_request( $request );
 		if ( $response->is_error() ) {
-			$error = $response->as_error();
-			$data  = $response->get_data();
-			if ( is_array( $data ) && ! empty( $data['message'] ) ) {
-				return new WP_Error( 'bde_crm', wp_strip_all_tags( $data['message'] ) );
-			}
-			return $error;
+			// FluentCRM errors carry a plain "message", not the code/data shape as_error() expects.
+			$data = $response->get_data();
+			return new WP_Error(
+				'bde_crm',
+				is_array( $data ) && ! empty( $data['message'] )
+					? wp_strip_all_tags( $data['message'] )
+					: __( 'FluentCRM could not send this email. Please try again.', 'bd-events' )
+			);
 		}
 		return $response->get_data();
 	}

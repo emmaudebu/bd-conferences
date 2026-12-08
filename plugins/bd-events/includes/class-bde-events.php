@@ -9,7 +9,6 @@ class BDE_Events {
 
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register' ) );
-		add_action( 'add_meta_boxes_' . BDE_POST_TYPE, array( __CLASS__, 'add_meta_boxes' ) );
 		add_action( 'save_post_' . BDE_POST_TYPE, array( __CLASS__, 'save' ), 10, 2 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'admin_assets' ) );
 		add_action( 'admin_post_bde_create_form', array( __CLASS__, 'create_form' ) );
@@ -21,6 +20,44 @@ class BDE_Events {
 		add_action( 'pre_get_posts', array( __CLASS__, 'admin_sort' ) );
 
 		add_action( 'bde_mark_closed_events', array( __CLASS__, 'mark_closed_events' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'ics' ) );
+	}
+
+	/**
+	 * /event/slug/?ics=1 downloads the event as a calendar file.
+	 */
+	public static function ics() {
+		if ( ! isset( $_GET['ics'] ) || ! is_singular( BDE_POST_TYPE ) ) {
+			return;
+		}
+		$id = get_queried_object_id();
+		$e  = bde_get_event( $id );
+		if ( ! $e['start'] ) {
+			return;
+		}
+		$escape = function ( $text ) {
+			return addcslashes( wp_strip_all_tags( html_entity_decode( (string) $text, ENT_QUOTES ) ), ",;\\" );
+		};
+		$lines = array(
+			'BEGIN:VCALENDAR',
+			'VERSION:2.0',
+			'PRODID:-//BusinessDay Conferences//BD Events//EN',
+			'BEGIN:VEVENT',
+			'UID:bd-event-' . $id . '@' . wp_parse_url( home_url(), PHP_URL_HOST ),
+			'DTSTAMP:' . gmdate( 'Ymd\THis\Z' ),
+			'DTSTART:' . gmdate( 'Ymd\THis\Z', $e['start'] ),
+			'DTEND:' . gmdate( 'Ymd\THis\Z', $e['end'] ? $e['end'] : $e['start'] + HOUR_IN_SECONDS ),
+			'SUMMARY:' . $escape( get_the_title( $id ) ),
+			'LOCATION:' . $escape( bde_location( $id ) ),
+			'URL:' . get_permalink( $id ),
+			'END:VEVENT',
+			'END:VCALENDAR',
+		);
+		nocache_headers();
+		header( 'Content-Type: text/calendar; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="' . sanitize_title( get_the_title( $id ) ) . '.ics"' );
+		echo implode( "\r\n", $lines ) . "\r\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar file, values escaped above.
+		exit;
 	}
 
 	public static function register() {
@@ -76,123 +113,6 @@ class BDE_Events {
 		}
 	}
 
-	public static function add_meta_boxes() {
-		add_meta_box( 'bde_details', __( 'Event details', 'bd-events' ), array( __CLASS__, 'render_details' ), BDE_POST_TYPE, 'normal', 'high' );
-		add_meta_box( 'bde_registration', __( 'Registration form', 'bd-events' ), array( __CLASS__, 'render_registration' ), BDE_POST_TYPE, 'normal', 'high' );
-		add_meta_box( 'bde_organisers', __( 'Organisers', 'bd-events' ), array( __CLASS__, 'render_organisers' ), BDE_POST_TYPE, 'side' );
-	}
-
-	public static function render_details( $post ) {
-		$e = bde_get_event( $post->ID );
-		wp_nonce_field( 'bde_save_event', 'bde_nonce' );
-		?>
-		<div class="bde-grid">
-			<p>
-				<label for="bde_start"><?php esc_html_e( 'Starts', 'bd-events' ); ?></label>
-				<input type="datetime-local" id="bde_start" name="bde_start" value="<?php echo esc_attr( bde_local_input_value( $e['start'] ) ); ?>" required>
-			</p>
-			<p>
-				<label for="bde_end"><?php esc_html_e( 'Ends', 'bd-events' ); ?></label>
-				<input type="datetime-local" id="bde_end" name="bde_end" value="<?php echo esc_attr( bde_local_input_value( $e['end'] ) ); ?>">
-				<span class="description"><?php esc_html_e( 'Registration closes automatically at this time. Leave empty to close at the end of the start day.', 'bd-events' ); ?></span>
-			</p>
-			<p>
-				<label for="bde_venue"><?php esc_html_e( 'Venue', 'bd-events' ); ?></label>
-				<input type="text" id="bde_venue" name="bde_venue" value="<?php echo esc_attr( $e['venue'] ); ?>" placeholder="<?php esc_attr_e( 'e.g. Eko Hotel & Suites', 'bd-events' ); ?>">
-			</p>
-			<p>
-				<label for="bde_city"><?php esc_html_e( 'City', 'bd-events' ); ?></label>
-				<input type="text" id="bde_city" name="bde_city" value="<?php echo esc_attr( $e['city'] ); ?>" placeholder="<?php esc_attr_e( 'e.g. Lagos', 'bd-events' ); ?>">
-			</p>
-			<p>
-				<label for="bde_price"><?php esc_html_e( 'Price label', 'bd-events' ); ?></label>
-				<input type="text" id="bde_price" name="bde_price" value="<?php echo esc_attr( $e['price'] ); ?>" placeholder="<?php esc_attr_e( 'e.g. Free, ₦150,000', 'bd-events' ); ?>">
-			</p>
-			<p class="bde-checks">
-				<label><input type="checkbox" name="bde_featured" value="1" <?php checked( $e['featured'] ); ?>> <?php esc_html_e( 'Feature on the home page', 'bd-events' ); ?></label>
-				<label><input type="checkbox" name="bde_reg_closed" value="1" <?php checked( $e['manual_close'] ); ?>> <?php esc_html_e( 'Close registration now', 'bd-events' ); ?></label>
-			</p>
-		</div>
-		<p class="bde-state">
-			<?php
-			if ( $e['start'] ) {
-				/* translators: %s: event state, e.g. Open or Closed */
-				printf( esc_html__( 'Current status: %s', 'bd-events' ), '<strong>' . esc_html( bde_state_label( $post->ID ) ) . '</strong>' );
-			}
-			?>
-		</p>
-		<?php
-	}
-
-	public static function render_registration( $post ) {
-		$e = bde_get_event( $post->ID );
-
-		if ( ! class_exists( '\FluentForm\App\Models\Form' ) ) {
-			echo '<p>' . esc_html__( 'Install and activate Fluent Forms to attach a registration form.', 'bd-events' ) . '</p>';
-		} else {
-			global $wpdb;
-			$forms = $wpdb->get_results( "SELECT id, title FROM {$wpdb->prefix}fluentform_forms WHERE status = 'published' ORDER BY id DESC" );
-			?>
-			<p>
-				<label for="bde_form_id"><strong><?php esc_html_e( 'Fluent Form', 'bd-events' ); ?></strong></label><br>
-				<select id="bde_form_id" name="bde_form_id" class="widefat">
-					<option value="0"><?php esc_html_e( '— No form —', 'bd-events' ); ?></option>
-					<?php foreach ( $forms as $form ) : ?>
-						<option value="<?php echo (int) $form->id; ?>" <?php selected( $e['form_id'], (int) $form->id ); ?>><?php echo esc_html( $form->title . ' (#' . $form->id . ')' ); ?></option>
-					<?php endforeach; ?>
-				</select>
-			</p>
-			<p class="bde-actions">
-				<?php
-				$create_url = wp_nonce_url( admin_url( 'admin-post.php?action=bde_create_form&event=' . $post->ID ), 'bde_create_form_' . $post->ID );
-				?>
-				<a class="button button-primary" href="<?php echo esc_url( $create_url ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Save the event first: unsaved changes on this screen will be lost. Create a new registration form now?', 'bd-events' ) ); ?>');"><?php esc_html_e( 'Create a new registration form', 'bd-events' ); ?></a>
-				<?php if ( $e['form_id'] ) : ?>
-					<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=fluent_forms&route=editor&form_id=' . $e['form_id'] ) ); ?>" target="_blank"><?php esc_html_e( 'Edit form fields', 'bd-events' ); ?></a>
-				<?php endif; ?>
-			</p>
-			<p class="description"><?php esc_html_e( 'The new form starts with name, email and phone fields and opens in the Fluent Forms editor, where you can add any field you need. Each event should use its own form.', 'bd-events' ); ?></p>
-			<?php
-		}
-		?>
-		<p>
-			<label for="bde_external_url"><strong><?php esc_html_e( 'Or external registration link', 'bd-events' ); ?></strong></label>
-			<input type="url" id="bde_external_url" name="bde_external_url" class="widefat" value="<?php echo esc_attr( $e['external_url'] ); ?>" placeholder="https://">
-		</p>
-		<?php
-	}
-
-	public static function render_organisers( $post ) {
-		$assigned = bde_get_organisers( $post->ID );
-		$users    = get_users(
-			array(
-				'role__in' => array( BDE_ROLE ),
-				'orderby'  => 'display_name',
-			)
-		);
-		echo '<input type="hidden" name="bde_organisers_present" value="1">';
-		if ( ! $users ) {
-			echo '<p>' . esc_html__( 'No organisers yet.', 'bd-events' ) . '</p>';
-		} else {
-			echo '<ul class="bde-organiser-list">';
-			foreach ( $users as $user ) {
-				printf(
-					'<li><label><input type="checkbox" name="bde_organisers[]" value="%1$d" %2$s> %3$s <span>%4$s</span></label></li>',
-					(int) $user->ID,
-					checked( in_array( (int) $user->ID, $assigned, true ), true, false ),
-					esc_html( $user->display_name ),
-					esc_html( $user->user_email )
-				);
-			}
-			echo '</ul>';
-		}
-		printf(
-			'<p><a href="%s">%s</a></p>',
-			esc_url( admin_url( 'user-new.php' ) ),
-			esc_html__( 'Add an organiser (choose the “Event Organiser” role)', 'bd-events' )
-		);
-	}
-
 	public static function save( $post_id, $post ) {
 		if ( ! isset( $_POST['bde_nonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['bde_nonce'] ), 'bde_save_event' ) ) {
 			return;
@@ -232,6 +152,27 @@ class BDE_Events {
 			delete_post_meta( $post_id, '_bde_organiser' );
 			foreach ( array_unique( array_filter( $ids ) ) as $uid ) {
 				add_post_meta( $post_id, '_bde_organiser', (string) $uid );
+			}
+		}
+
+		// Confirmation popup and auto-reply wording; empty fields fall back to the defaults.
+		if ( ! empty( $_POST['bde_confirm_present'] ) ) {
+			update_post_meta( $post_id, '_bde_confirm_title', isset( $_POST['bde_confirm_title'] ) ? sanitize_text_field( wp_unslash( $_POST['bde_confirm_title'] ) ) : '' );
+			update_post_meta( $post_id, '_bde_confirm_message', isset( $_POST['bde_confirm_message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['bde_confirm_message'] ) ) : '' );
+			update_post_meta( $post_id, '_bde_autoreply', empty( $_POST['bde_autoreply'] ) ? '0' : '1' );
+			update_post_meta( $post_id, '_bde_autoreply_subject', isset( $_POST['bde_autoreply_subject'] ) ? sanitize_text_field( wp_unslash( $_POST['bde_autoreply_subject'] ) ) : '' );
+			update_post_meta( $post_id, '_bde_autoreply_message', isset( $_POST['bde_autoreply_message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['bde_autoreply_message'] ) ) : '' );
+		}
+
+		// "+ New type" field on the event screen.
+		$new_type = isset( $_POST['bde_new_type'] ) ? sanitize_text_field( wp_unslash( $_POST['bde_new_type'] ) ) : '';
+		if ( '' !== $new_type && current_user_can( get_taxonomy( BDE_TAXONOMY )->cap->edit_terms ) ) {
+			$term = term_exists( $new_type, BDE_TAXONOMY );
+			if ( ! $term ) {
+				$term = wp_insert_term( $new_type, BDE_TAXONOMY );
+			}
+			if ( ! is_wp_error( $term ) ) {
+				wp_set_object_terms( $post_id, (int) $term['term_id'], BDE_TAXONOMY, true );
 			}
 		}
 	}
@@ -293,6 +234,9 @@ class BDE_Events {
 			if ( 'date' === $key ) {
 				continue;
 			}
+			if ( 'title' === $key ) {
+				$new['bde_thumb'] = '<span class="screen-reader-text">' . esc_html__( 'Poster', 'bd-events' ) . '</span>';
+			}
 			$new[ $key ] = $label;
 			if ( 'title' === $key ) {
 				$new['bde_when']       = __( 'Event date', 'bd-events' );
@@ -306,6 +250,11 @@ class BDE_Events {
 
 	public static function column( $column, $post_id ) {
 		switch ( $column ) {
+			case 'bde_thumb':
+				echo has_post_thumbnail( $post_id )
+					? get_the_post_thumbnail( $post_id, 'thumbnail', array( 'class' => 'bde-thumb' ) )
+					: '<span class="bde-thumb bde-thumb--empty"></span>';
+				break;
 			case 'bde_when':
 				echo esc_html( bde_format_date_range( $post_id ) );
 				break;

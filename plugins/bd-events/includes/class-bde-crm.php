@@ -88,11 +88,11 @@ class BDE_CRM {
 		$t = bde_table();
 		$s = $wpdb->prefix . 'fluentform_submissions';
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$responses = $wpdb->get_col( $wpdb->prepare( "SELECT s.response FROM $t r JOIN $s s ON s.id = r.entry_id WHERE r.event_id = %d AND s.status <> 'trashed'", $event_id ) );
-		$count     = 0;
-		foreach ( $responses as $json ) {
-			$response = json_decode( (string) $json, true );
-			if ( is_array( $response ) && self::add_registrant( $event_id, bde_extract_contact( $response ) ) ) {
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT s.form_id, s.response FROM $t r JOIN $s s ON s.id = r.entry_id WHERE r.event_id = %d AND s.status <> 'trashed'", $event_id ) );
+		$count = 0;
+		foreach ( $rows as $row ) {
+			$response = json_decode( (string) $row->response, true );
+			if ( is_array( $response ) && self::add_registrant( $event_id, bde_extract_contact( $response, $row->form_id ) ) ) {
 				++$count;
 			}
 		}

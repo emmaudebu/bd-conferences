@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       BD Events
  * Description:       Event manager for BusinessDay Conferences: events with Fluent Forms registration, automatic closing, organiser dashboard, CSV export and FluentCRM email blasts.
- * Version:           1.0.0
+ * Version:           1.2.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            BusinessDay Conferences
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BDE_VERSION', '1.0.0' );
+define( 'BDE_VERSION', '1.2.1' );
 define( 'BDE_DB_VERSION', '1' );
 define( 'BDE_FILE', __FILE__ );
 define( 'BDE_DIR', plugin_dir_path( __FILE__ ) );
@@ -27,6 +27,10 @@ require_once BDE_DIR . 'includes/class-bde-dashboard.php';
 require_once BDE_DIR . 'includes/class-bde-export.php';
 require_once BDE_DIR . 'includes/class-bde-mailer.php';
 require_once BDE_DIR . 'includes/class-bde-importer.php';
+require_once BDE_DIR . 'includes/class-bde-editor.php';
+require_once BDE_DIR . 'includes/class-bde-speakers.php';
+require_once BDE_DIR . 'includes/class-bde-admin-ui.php';
+require_once BDE_DIR . 'includes/class-bde-confirmations.php';
 
 register_activation_hook( __FILE__, array( 'BDE_Install', 'activate' ) );
 register_deactivation_hook( __FILE__, array( 'BDE_Install', 'deactivate' ) );
@@ -42,5 +46,9 @@ add_action(
 		BDE_Export::init();
 		BDE_Mailer::init();
 		BDE_Importer::init();
+		BDE_Editor::init();
+		BDE_Speakers::init();
+		BDE_Admin_UI::init();
+		BDE_Confirmations::init();
 	}
 );

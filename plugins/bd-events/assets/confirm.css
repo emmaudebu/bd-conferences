@@ -1,0 +1,309 @@
+/* Registration thank-you popup */
+
+.bdc-confirm {
+	--c-ink: #0b0d12;
+	--c-line: #e6dfd2;
+	--c-muted: #646a77;
+	--c-paper: #f4f0e8;
+	--c-accent: #c8102e;
+	--c-accent-light: #ff5468;
+	width: 100%;
+	max-width: min(520px, calc(100% - 32px));
+	max-height: calc(100% - 32px);
+	padding: 0;
+	overflow: visible;
+	border: 0;
+	background: transparent;
+	color: var(--c-ink);
+	font-family: var(--font-sans, "Archivo", -apple-system, "Segoe UI", sans-serif);
+}
+
+.bdc-confirm::backdrop {
+	background: rgba(11, 13, 18, 0.72);
+	-webkit-backdrop-filter: blur(6px);
+	backdrop-filter: blur(6px);
+}
+
+.bdc-confirm[open] .bdc-confirm__card {
+	animation: bdc-pop 0.55s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.bdc-confirm__card {
+	position: relative;
+	overflow: hidden;
+	border-radius: 28px;
+	background: #fff;
+	box-shadow: 0 50px 100px -40px rgba(0, 0, 0, 0.7);
+}
+
+.bdc-confirm__close {
+	position: absolute;
+	top: 14px;
+	right: 14px;
+	z-index: 3;
+	display: grid;
+	place-items: center;
+	width: 38px;
+	height: 38px;
+	border: 0;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.12);
+	color: #fff;
+	cursor: pointer;
+	transition: background 0.15s;
+}
+
+.bdc-confirm__close:hover,
+.bdc-confirm__close:focus-visible {
+	background: rgba(255, 255, 255, 0.24);
+	outline: none;
+}
+
+/* Dark header with the tick and confetti */
+
+.bdc-confirm__top {
+	position: relative;
+	padding: 44px 32px 48px;
+	overflow: hidden;
+	background:
+		radial-gradient(80% 100% at 50% 0%, rgba(200, 16, 46, 0.55), transparent 70%),
+		var(--c-ink);
+	color: #fff;
+	text-align: center;
+}
+
+.bdc-confirm__tick {
+	display: block;
+	margin: 0 auto 18px;
+}
+
+.bdc-confirm__ring {
+	stroke: var(--c-accent-light);
+	stroke-dasharray: 227;
+	stroke-dashoffset: 227;
+	animation: bdc-draw 0.6s 0.15s ease-out forwards;
+}
+
+.bdc-confirm__check {
+	stroke: #fff;
+	stroke-dasharray: 60;
+	stroke-dashoffset: 60;
+	animation: bdc-draw 0.45s 0.65s ease-out forwards;
+}
+
+.bdc-confirm__burst {
+	position: absolute;
+	top: 84px;
+	left: 50%;
+	width: 0;
+	height: 0;
+}
+
+.bdc-confirm__burst span {
+	position: absolute;
+	top: -7px;
+	left: -4px;
+	width: 8px;
+	height: 14px;
+	border-radius: 2px;
+	background: var(--c-accent);
+	opacity: 0;
+	animation: bdc-burst 1s 0.6s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+}
+
+.bdc-confirm__burst span:nth-child(4n + 2) {
+	background: #fff;
+}
+
+.bdc-confirm__burst span:nth-child(4n + 3) {
+	background: #d9a441;
+}
+
+.bdc-confirm__burst span:nth-child(4n) {
+	background: var(--c-accent-light);
+}
+
+.bdc-confirm__title {
+	margin: 0 0 12px;
+	color: #fff;
+	font-family: var(--font-display, "Big Shoulders", "Archivo Narrow", Impact, sans-serif);
+	font-size: clamp(34px, 7vw, 50px);
+	font-weight: 900;
+	line-height: 0.92;
+	letter-spacing: 0.005em;
+	text-transform: uppercase;
+}
+
+.bdc-confirm__message {
+	max-width: 38ch;
+	margin: 0 auto;
+	color: rgba(255, 255, 255, 0.8);
+	font-size: 15.5px;
+	line-height: 1.55;
+}
+
+/* Ticket-style summary overlapping the header */
+
+.bdc-confirm__ticket {
+	position: relative;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	margin: -24px 24px 0;
+	padding: 14px;
+	border-radius: 16px;
+	background: #fff;
+	box-shadow: 0 0 0 1px var(--c-line), 0 18px 34px -20px rgba(11, 13, 18, 0.55);
+}
+
+.bdc-confirm__poster {
+	flex: none;
+	width: 64px;
+	height: 80px;
+	border-radius: 8px;
+	object-fit: cover;
+	object-position: center top;
+}
+
+.bdc-confirm__details {
+	min-width: 0;
+}
+
+.bdc-confirm__details p {
+	margin: 0;
+}
+
+.bdc-confirm__label {
+	color: var(--c-accent);
+	font-size: 11px;
+	font-weight: 800;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+}
+
+.bdc-confirm__event {
+	margin: 2px 0 4px !important;
+	font-size: 17px;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.bdc-confirm__meta {
+	color: var(--c-muted);
+	font-size: 13px;
+}
+
+.bdc-confirm__note {
+	margin: 16px 24px 0;
+	padding: 10px 14px;
+	border-radius: 10px;
+	background: var(--c-paper);
+	font-size: 13.5px;
+	text-align: center;
+}
+
+.bdc-confirm__note[hidden] {
+	display: none;
+}
+
+.bdc-confirm__actions {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+	padding: 20px 24px 24px;
+}
+
+.bdc-confirm__btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 46px;
+	padding: 0 16px;
+	border: 1.5px solid var(--c-line);
+	border-radius: 999px;
+	background: #fff;
+	color: var(--c-ink);
+	font: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	text-decoration: none;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.bdc-confirm__btn:hover {
+	border-color: var(--c-ink);
+}
+
+.bdc-confirm__btn--primary {
+	border-color: var(--c-accent);
+	background: var(--c-accent);
+	color: #fff;
+}
+
+.bdc-confirm__btn--primary:hover {
+	border-color: #9e0b23;
+	background: #9e0b23;
+	color: #fff;
+}
+
+.bdc-confirm__btn--ghost {
+	grid-column: 1 / -1;
+	border-color: var(--c-ink);
+	background: var(--c-ink);
+	color: #fff;
+}
+
+.bdc-confirm__btn--ghost:hover {
+	background: #2a2e38;
+}
+
+@keyframes bdc-pop {
+	from {
+		opacity: 0;
+		transform: translateY(24px) scale(0.96);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes bdc-draw {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes bdc-burst {
+	0% {
+		opacity: 1;
+		transform: rotate(calc(var(--i) * 22.5deg)) translateY(0) scale(0.6);
+	}
+
+	100% {
+		opacity: 0;
+		transform: rotate(calc(var(--i) * 22.5deg)) translateY(-120px) scale(1) rotate(120deg);
+	}
+}
+
+@media (max-width: 480px) {
+	.bdc-confirm__actions {
+		grid-template-columns: 1fr;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.bdc-confirm[open] .bdc-confirm__card,
+	.bdc-confirm__ring,
+	.bdc-confirm__check {
+		animation: none;
+		stroke-dashoffset: 0;
+	}
+
+	.bdc-confirm__burst {
+		display: none;
+	}
+}

@@ -100,12 +100,32 @@ function bdc_stats() {
 	);
 
 	$stats = array(
-		array( number_format_i18n( $past ), __( 'Events convened', 'bdconf' ) ),
-		array( number_format_i18n( $upcoming ), __( 'Upcoming events', 'bdconf' ) ),
-		array( number_format_i18n( $cities ), _n( 'City', 'Cities', $cities, 'bdconf' ) ),
+		array(
+			'value' => number_format_i18n( $past ),
+			'label' => __( 'Events convened', 'bdconf' ),
+			'desc'  => __( 'Conferences, summits and award nights', 'bdconf' ),
+			'icon'  => 'ticket',
+		),
+		array(
+			'value' => number_format_i18n( $upcoming ),
+			'label' => __( 'Upcoming events', 'bdconf' ),
+			'desc'  => __( 'Dates open for registration now', 'bdconf' ),
+			'icon'  => 'calendar',
+		),
+		array(
+			'value' => number_format_i18n( $cities ),
+			'label' => _n( 'City', 'Cities', $cities, 'bdconf' ),
+			'desc'  => __( 'Where our rooms have gathered', 'bdconf' ),
+			'icon'  => 'pin',
+		),
 	);
 	if ( bdc_mod( 'delegates' ) ) {
-		$stats[] = array( bdc_mod( 'delegates' ), bdc_mod( 'delegates_label' ) );
+		$stats[] = array(
+			'value' => bdc_mod( 'delegates' ),
+			'label' => bdc_mod( 'delegates_label' ),
+			'desc'  => __( 'Leaders who have joined us', 'bdconf' ),
+			'icon'  => 'user',
+		);
 	}
 	return $stats;
 }
@@ -122,6 +142,142 @@ function bdc_date_badge( $event_id ) {
 		'<span class="date-badge"><span class="date-badge__day">%s</span><span class="date-badge__month">%s</span></span>',
 		esc_html( wp_date( 'j', $e['start'] ) ),
 		esc_html( wp_date( 'M', $e['start'] ) )
+	);
+}
+
+/**
+ * Short relative label: "Today", "Tomorrow", "In 5 days", "Happening now", "Ended".
+ */
+function bdc_when_label( $event_id ) {
+	$state = bde_event_state( $event_id );
+	if ( 'closed' === $state ) {
+		return __( 'Ended', 'bdconf' );
+	}
+	if ( 'live' === $state ) {
+		return __( 'Happening now', 'bdconf' );
+	}
+	$start = bde_get_event( $event_id )['start'];
+	$days  = (int) floor( ( strtotime( wp_date( 'Y-m-d', $start ) ) - strtotime( wp_date( 'Y-m-d' ) ) ) / DAY_IN_SECONDS );
+	if ( $days <= 0 ) {
+		return __( 'Today', 'bdconf' );
+	}
+	if ( 1 === $days ) {
+		return __( 'Tomorrow', 'bdconf' );
+	}
+	/* translators: %d: number of days */
+	return sprintf( _n( 'In %d day', 'In %d days', $days, 'bdconf' ), $days );
+}
+
+/**
+ * The three nearest upcoming events still taking registrations: shown with the "coming up soon" card.
+ *
+ * @return int[]
+ */
+function bdc_soon_event_ids() {
+	static $ids = null;
+	if ( null === $ids ) {
+		$ids = array();
+		if ( bdc_events_active() ) {
+			foreach ( bde_query_events( 'upcoming', array( 'posts_per_page' => 6, 'fields' => 'ids' ) )->posts as $id ) {
+				if ( ! bde_is_closed( $id ) ) {
+					$ids[] = (int) $id;
+				}
+				if ( 3 === count( $ids ) ) {
+					break;
+				}
+			}
+		}
+	}
+	return $ids;
+}
+
+/**
+ * Render event cards: "coming up soon" cards in their own row first, then the rest.
+ *
+ * @param WP_Post[] $posts   Events, in display order.
+ * @param string    $variant 'soon' or 'card' to use one design for every event.
+ */
+function bdc_event_grids( $posts, $variant = '' ) {
+	$soon = array();
+	$rest = array();
+	foreach ( $posts as $post ) {
+		if ( 'soon' === $variant || ( '' === $variant && in_array( (int) $post->ID, bdc_soon_event_ids(), true ) ) ) {
+			$soon[] = $post;
+		} else {
+			$rest[] = $post;
+		}
+	}
+	foreach ( array(
+		'soon' => $soon,
+		'card' => $rest,
+	) as $variant => $list ) {
+		if ( ! $list ) {
+			continue;
+		}
+		echo '<div class="ecard-grid ecard-grid--' . esc_attr( $variant ) . '">';
+		foreach ( $list as $post ) {
+			$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			setup_postdata( $post );
+			get_template_part( 'template-parts/event-card', null, array( 'variant' => $variant ) );
+		}
+		echo '</div>';
+	}
+	wp_reset_postdata();
+}
+
+/**
+ * A page's cover image: its featured image, or else the first image in its content.
+ */
+function bdc_page_cover( $page_id, $size = 'medium_large' ) {
+	if ( has_post_thumbnail( $page_id ) ) {
+		return get_the_post_thumbnail_url( $page_id, $size );
+	}
+	if ( preg_match( '/wp-image-(\d+)/', (string) get_post_field( 'post_content', $page_id ), $m ) ) {
+		return (string) wp_get_attachment_image_url( (int) $m[1], $size );
+	}
+	return '';
+}
+
+/**
+ * Pages to suggest under a page: its sibling pages (e.g. the other galleries), or,
+ * for the awardee lists, which are separate top-level pages, the other awardee pages.
+ *
+ * @return array{title:string, url:string, pages:WP_Post[]}
+ */
+function bdc_related_pages( $page_id ) {
+	$parent = wp_get_post_parent_id( $page_id );
+	if ( $parent ) {
+		return array(
+			/* translators: %s: parent page title */
+			'title' => sprintf( __( 'More from %s', 'bdconf' ), get_the_title( $parent ) ),
+			'url'   => get_permalink( $parent ),
+			'pages' => get_pages(
+				array(
+					'parent'      => $parent,
+					'exclude'     => array( $page_id ),
+					'sort_column' => 'menu_order,post_title',
+				)
+			),
+		);
+	}
+	$slug = get_post_field( 'post_name', $page_id );
+	if ( false !== strpos( $slug, 'awardees' ) ) {
+		$pages = array_filter(
+			get_pages( array( 'post_status' => 'publish' ) ),
+			function ( $page ) use ( $page_id ) {
+				return $page->ID !== $page_id && false !== strpos( $page->post_name, 'awardees' );
+			}
+		);
+		return array(
+			'title' => __( 'More awardees', 'bdconf' ),
+			'url'   => '',
+			'pages' => array_values( $pages ),
+		);
+	}
+	return array(
+		'title' => '',
+		'url'   => '',
+		'pages' => array(),
 	);
 }
 

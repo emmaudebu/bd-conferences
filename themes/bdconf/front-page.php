@@ -6,94 +6,126 @@
 get_header();
 
 $events_on = bdc_events_active();
-$next_id   = $events_on ? bde_next_event_id() : 0;
+$next_id   = bdc_hero_event_id();
 $hero_bg   = (int) bdc_mod( 'hero_image' );
+$btn1_url  = bdc_mod( 'hero_btn1_url' ) ? bdc_mod( 'hero_btn1_url' ) : ( $events_on ? get_post_type_archive_link( 'bd_event' ) : '' );
+// Sizes, overlay and colour come from Home page → Hero section in the admin.
+$hero_vars = sprintf(
+	'--hero-title:%dpx;--hero-text:%dpx;--hero-shade:%s',
+	(int) bdc_mod( 'hero_title_size' ),
+	(int) bdc_mod( 'hero_text_size' ),
+	number_format( (int) bdc_mod( 'hero_overlay' ) / 100, 2, '.', '' )
+);
 ?>
 
-<section class="hero">
+<section class="hero hero--<?php echo esc_attr( bdc_mod( 'hero_height' ) ); ?> hero--accent-<?php echo esc_attr( bdc_mod( 'hero_accent' ) ); ?>" style="<?php echo esc_attr( $hero_vars ); ?>">
 	<?php if ( $hero_bg ) : ?>
 		<div class="hero__bg"><?php echo wp_get_attachment_image( $hero_bg, 'bdc-wide', false, array( 'alt' => '', 'fetchpriority' => 'high' ) ); ?></div>
 	<?php endif; ?>
-	<div class="container hero__grid">
+	<div class="container hero__grid<?php echo $next_id ? '' : ' hero__grid--solo'; ?>">
 		<div class="hero__copy">
-			<p class="eyebrow eyebrow--light"><span class="eyebrow__dot"></span><?php bloginfo( 'name' ); ?></p>
+			<?php if ( bdc_mod( 'hero_kicker' ) ) : ?>
+				<p class="kicker kicker--light"><?php echo esc_html( bdc_mod( 'hero_kicker' ) ); ?></p>
+			<?php endif; ?>
 			<h1 class="hero__title">
-				<?php echo esc_html( bdc_mod( 'hero_title' ) ); ?>
-				<em><?php echo esc_html( bdc_mod( 'hero_highlight' ) ); ?></em>
+				<span><?php echo esc_html( bdc_mod( 'hero_title' ) ); ?></span>
+				<?php if ( bdc_mod( 'hero_highlight' ) ) : ?>
+					<span class="hero__accent"><?php echo esc_html( bdc_mod( 'hero_highlight' ) ); ?></span>
+				<?php endif; ?>
 			</h1>
 			<?php if ( bdc_mod( 'hero_text' ) ) : ?>
 				<p class="hero__lead"><?php echo esc_html( bdc_mod( 'hero_text' ) ); ?></p>
 			<?php endif; ?>
 			<div class="hero__actions">
-				<?php if ( $events_on ) : ?>
-					<a class="btn btn--accent" href="<?php echo esc_url( get_post_type_archive_link( 'bd_event' ) ); ?>"><?php esc_html_e( 'Explore events', 'bdconf' ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+				<?php if ( $btn1_url && bdc_mod( 'hero_btn1_label' ) ) : ?>
+					<a class="btn btn--accent" href="<?php echo esc_url( $btn1_url ); ?>"><?php echo esc_html( bdc_mod( 'hero_btn1_label' ) ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
 				<?php endif; ?>
-				<a class="btn btn--ghost" href="<?php echo esc_url( bdc_mod( 'partner_url' ) ); ?>"><?php esc_html_e( 'Partner with us', 'bdconf' ); ?></a>
+				<?php if ( bdc_mod( 'partner_url' ) && bdc_mod( 'hero_btn2_label' ) ) : ?>
+					<a class="btn btn--ghost" href="<?php echo esc_url( bdc_mod( 'partner_url' ) ); ?>"><?php echo esc_html( bdc_mod( 'hero_btn2_label' ) ); ?></a>
+				<?php endif; ?>
 			</div>
 		</div>
 
 		<?php if ( $next_id ) : ?>
 			<?php $next = bde_get_event( $next_id ); ?>
-			<aside class="next-card" aria-label="<?php esc_attr_e( 'Next event', 'bdconf' ); ?>">
-				<a class="next-card__media" href="<?php echo esc_url( get_permalink( $next_id ) ); ?>" tabindex="-1" aria-hidden="true">
+			<aside class="ticket" aria-label="<?php esc_attr_e( 'Next event', 'bdconf' ); ?>">
+				<a class="ticket__media" href="<?php echo esc_url( get_permalink( $next_id ) ); ?>" tabindex="-1" aria-hidden="true">
 					<?php echo get_the_post_thumbnail( $next_id, 'bdc-card' ); ?>
-					<span class="next-card__label"><?php esc_html_e( 'Next up', 'bdconf' ); ?></span>
+					<span class="ticket__label"><?php esc_html_e( 'Next up', 'bdconf' ); ?></span>
 				</a>
-				<div class="next-card__body">
-					<h2 class="next-card__title"><a href="<?php echo esc_url( get_permalink( $next_id ) ); ?>"><?php echo esc_html( get_the_title( $next_id ) ); ?></a></h2>
-					<ul class="meta-list">
-						<li><?php echo bdc_icon( 'calendar' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo esc_html( bde_format_date_range( $next_id ) ); ?></li>
-						<?php if ( bde_location( $next_id ) ) : ?>
-							<li><?php echo bdc_icon( 'pin' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo esc_html( bde_location( $next_id ) ); ?></li>
+				<div class="ticket__body">
+					<div class="ticket__row">
+						<?php if ( $next['start'] ) : ?>
+							<div class="ticket__date">
+								<strong><?php echo esc_html( wp_date( 'j', $next['start'] ) ); ?></strong>
+								<span><?php echo esc_html( wp_date( 'M', $next['start'] ) ); ?></span>
+							</div>
 						<?php endif; ?>
-					</ul>
-					<?php if ( $next['start'] > time() ) : ?>
+						<div>
+							<h2 class="ticket__title"><a href="<?php echo esc_url( get_permalink( $next_id ) ); ?>"><?php echo esc_html( get_the_title( $next_id ) ); ?></a></h2>
+							<p class="ticket__where"><?php echo esc_html( implode( ' · ', array_filter( array( bde_format_time_range( $next_id ), bde_location( $next_id ) ) ) ) ); ?></p>
+						</div>
+					</div>
+					<?php if ( bdc_mod( 'hero_countdown' ) && $next['start'] > time() ) : ?>
 						<div class="countdown" data-countdown="<?php echo (int) $next['start']; ?>">
 							<div><strong data-unit="days">0</strong><span><?php esc_html_e( 'Days', 'bdconf' ); ?></span></div>
-							<div><strong data-unit="hours">0</strong><span><?php esc_html_e( 'Hours', 'bdconf' ); ?></span></div>
-							<div><strong data-unit="minutes">0</strong><span><?php esc_html_e( 'Mins', 'bdconf' ); ?></span></div>
-							<div><strong data-unit="seconds">0</strong><span><?php esc_html_e( 'Secs', 'bdconf' ); ?></span></div>
+							<div><strong data-unit="hours">0</strong><span><?php esc_html_e( 'Hrs', 'bdconf' ); ?></span></div>
+							<div><strong data-unit="minutes">0</strong><span><?php esc_html_e( 'Min', 'bdconf' ); ?></span></div>
+							<div><strong data-unit="seconds">0</strong><span><?php esc_html_e( 'Sec', 'bdconf' ); ?></span></div>
 						</div>
 					<?php endif; ?>
-					<a class="btn btn--light btn--block" href="<?php echo esc_url( get_permalink( $next_id ) . '#register' ); ?>"><?php esc_html_e( 'Reserve your seat', 'bdconf' ); ?></a>
+					<a class="btn btn--dark btn--block" href="<?php echo esc_url( get_permalink( $next_id ) . '#register' ); ?>"><?php echo esc_html( bdc_mod( 'hero_ticket_btn' ) ? bdc_mod( 'hero_ticket_btn' ) : __( 'View event', 'bdconf' ) ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
 				</div>
 			</aside>
 		<?php endif; ?>
 	</div>
+</section>
 
-	<?php
-	if ( $events_on ) :
-		$ticker = bde_query_events( 'upcoming', array( 'posts_per_page' => 10, 'fields' => 'ids' ) )->posts;
-		if ( count( $ticker ) < 4 ) {
-			$ticker = array_merge( $ticker, bde_query_events( 'past', array( 'posts_per_page' => 8, 'fields' => 'ids' ) )->posts );
-		}
-		if ( $ticker ) :
-			?>
-			<div class="ticker" aria-hidden="true">
+<?php
+if ( $events_on && bdc_mod( 'hero_ticker' ) ) :
+	$ticker = bde_query_events( 'upcoming', array( 'posts_per_page' => 10, 'fields' => 'ids' ) )->posts;
+	if ( count( $ticker ) < 4 ) {
+		$ticker = array_merge( $ticker, bde_query_events( 'past', array( 'posts_per_page' => 8, 'fields' => 'ids' ) )->posts );
+	}
+	if ( $ticker ) :
+		?>
+		<div class="ticker" aria-hidden="true">
+			<span class="ticker__label"><span class="ticker__pulse"></span><?php esc_html_e( 'On the calendar', 'bdconf' ); ?></span>
+			<div class="ticker__viewport">
 				<div class="ticker__track">
 					<?php for ( $loop = 0; $loop < 2; $loop++ ) : ?>
 						<?php foreach ( $ticker as $tid ) : ?>
-							<span><?php echo esc_html( get_the_title( $tid ) ); ?></span>
+							<?php $start = (int) get_post_meta( $tid, '_bde_start_ts', true ); ?>
+							<span class="ticker__item">
+								<?php if ( $start ) : ?>
+									<em><?php echo esc_html( wp_date( 'j M', $start ) ); ?></em>
+								<?php endif; ?>
+								<?php echo esc_html( get_the_title( $tid ) ); ?>
+							</span>
 						<?php endforeach; ?>
 					<?php endfor; ?>
 				</div>
 			</div>
-			<?php
-		endif;
+		</div>
+		<?php
 	endif;
-	?>
-</section>
+endif;
+?>
 
 <?php $stats = bdc_stats(); ?>
 <?php if ( $stats ) : ?>
 	<section class="stats" aria-label="<?php esc_attr_e( 'At a glance', 'bdconf' ); ?>">
-		<div class="container stats__grid">
-			<?php foreach ( $stats as $stat ) : ?>
-				<div class="stats__item">
-					<strong><?php echo esc_html( $stat[0] ); ?></strong>
-					<span><?php echo esc_html( $stat[1] ); ?></span>
-				</div>
-			<?php endforeach; ?>
+		<div class="container">
+			<div class="stats__card stats__card--<?php echo count( $stats ); ?>">
+				<?php foreach ( $stats as $i => $stat ) : ?>
+					<div class="stats__item<?php echo 0 === $i ? ' stats__item--feature' : ''; ?>">
+						<span class="stats__icon"><?php echo bdc_icon( $stat['icon'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+						<strong class="stats__value" data-count="<?php echo esc_attr( $stat['value'] ); ?>"><?php echo esc_html( $stat['value'] ); ?></strong>
+						<span class="stats__label"><?php echo esc_html( $stat['label'] ); ?></span>
+						<span class="stats__desc"><?php echo esc_html( $stat['desc'] ); ?></span>
+					</div>
+				<?php endforeach; ?>
+			</div>
 		</div>
 	</section>
 <?php endif; ?>
@@ -112,7 +144,7 @@ $hero_bg   = (int) bdc_mod( 'hero_image' );
 		<div class="container">
 			<div class="section-head">
 				<div>
-					<p class="eyebrow"><?php esc_html_e( 'On the calendar', 'bdconf' ); ?></p>
+					<p class="kicker"><?php esc_html_e( 'On the calendar', 'bdconf' ); ?></p>
 					<h2 class="section-title"><?php esc_html_e( 'Upcoming events', 'bdconf' ); ?></h2>
 				</div>
 				<a class="link-arrow" href="<?php echo esc_url( get_post_type_archive_link( 'bd_event' ) ); ?>"><?php esc_html_e( 'See all events', 'bdconf' ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
@@ -127,14 +159,8 @@ $hero_bg   = (int) bdc_mod( 'hero_image' );
 						<?php endforeach; ?>
 					</div>
 				<?php endif; ?>
-				<div class="event-grid" data-filter-target="home-events">
-					<?php
-					while ( $upcoming->have_posts() ) :
-						$upcoming->the_post();
-						get_template_part( 'template-parts/event-card' );
-					endwhile;
-					wp_reset_postdata();
-					?>
+				<div class="ecard-grids" data-filter-target="home-events">
+					<?php bdc_event_grids( $upcoming->posts ); ?>
 				</div>
 			<?php else : ?>
 				<div class="empty-state">
@@ -145,11 +171,13 @@ $hero_bg   = (int) bdc_mod( 'hero_image' );
 	</section>
 <?php endif; ?>
 
+<?php get_template_part( 'template-parts/feature-banner' ); ?>
+
 <section class="section section--paper">
 	<div class="container formats">
 		<div class="formats__intro">
-			<p class="eyebrow"><?php esc_html_e( 'What we convene', 'bdconf' ); ?></p>
-			<h2 class="section-title"><?php esc_html_e( 'Rooms where the conversation turns into decisions.', 'bdconf' ); ?></h2>
+			<p class="kicker"><?php esc_html_e( 'What we convene', 'bdconf' ); ?></p>
+			<h2 class="section-title"><?php esc_html_e( 'Conferences, awards and closed-door rooms.', 'bdconf' ); ?></h2>
 			<p><?php esc_html_e( 'Backed by the BusinessDay newsroom, our events bring policymakers, executives and founders together around the questions shaping African business.', 'bdconf' ); ?></p>
 		</div>
 		<ol class="formats__list">
@@ -177,6 +205,44 @@ $hero_bg   = (int) bdc_mod( 'hero_image' );
 	</div>
 </section>
 
+<?php $speakers = function_exists( 'bde_get_speakers' ) ? bde_get_speakers( 8 ) : array(); ?>
+<?php if ( $speakers ) : ?>
+	<section class="section speakers">
+		<div class="container">
+			<div class="section-head">
+				<div>
+					<p class="kicker"><?php esc_html_e( 'Previous speakers', 'bdconf' ); ?></p>
+					<h2 class="section-title"><?php esc_html_e( 'Voices from our stage', 'bdconf' ); ?></h2>
+				</div>
+				<p class="section-head__text"><?php esc_html_e( 'Heads of state institutions, global business leaders and the founders reshaping the continent.', 'bdconf' ); ?></p>
+			</div>
+			<ul class="speaker-grid">
+				<?php foreach ( $speakers as $speaker ) : ?>
+					<li class="speaker">
+						<div class="speaker__photo">
+							<?php
+							if ( $speaker['photo'] ) {
+								echo wp_get_attachment_image( $speaker['photo'], 'medium', false, array( 'loading' => 'lazy', 'alt' => '' ) );
+							}
+							?>
+						</div>
+						<div class="speaker__text">
+							<h3 class="speaker__name">
+								<?php if ( $speaker['link'] ) : ?>
+									<a href="<?php echo esc_url( $speaker['link'] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $speaker['name'] ); ?></a>
+								<?php else : ?>
+									<?php echo esc_html( $speaker['name'] ); ?>
+								<?php endif; ?>
+							</h3>
+							<p class="speaker__role"><?php echo esc_html( $speaker['role'] ); ?></p>
+						</div>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+		</div>
+	</section>
+<?php endif; ?>
+
 <?php if ( $events_on ) : ?>
 	<?php $past = bde_query_events( 'past', array( 'posts_per_page' => 4 ) ); ?>
 	<?php if ( $past->have_posts() ) : ?>
@@ -184,7 +250,7 @@ $hero_bg   = (int) bdc_mod( 'hero_image' );
 			<div class="container">
 				<div class="section-head">
 					<div>
-						<p class="eyebrow eyebrow--light"><?php esc_html_e( 'Highlights', 'bdconf' ); ?></p>
+						<p class="kicker kicker--light"><?php esc_html_e( 'Highlights', 'bdconf' ); ?></p>
 						<h2 class="section-title"><?php esc_html_e( 'Recently convened', 'bdconf' ); ?></h2>
 					</div>
 					<a class="link-arrow link-arrow--light" href="<?php echo esc_url( add_query_arg( 'when', 'past', get_post_type_archive_link( 'bd_event' ) ) ); ?>"><?php esc_html_e( 'Past events', 'bdconf' ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
@@ -232,7 +298,7 @@ $hero_bg   = (int) bdc_mod( 'hero_image' );
 <section class="section cta">
 	<div class="container cta__grid">
 		<div>
-			<p class="eyebrow eyebrow--light"><?php esc_html_e( 'Partner with us', 'bdconf' ); ?></p>
+			<p class="kicker kicker--light"><?php esc_html_e( 'Partner with us', 'bdconf' ); ?></p>
 			<h2 class="section-title"><?php esc_html_e( 'Put your brand in the room with Nigeria’s decision-makers.', 'bdconf' ); ?></h2>
 			<p><?php esc_html_e( 'Sponsorships, custom events and roundtables designed with the BusinessDay team.', 'bdconf' ); ?></p>
 			<a class="btn btn--light" href="<?php echo esc_url( bdc_mod( 'partner_url' ) ); ?>"><?php esc_html_e( 'Talk to our team', 'bdconf' ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>

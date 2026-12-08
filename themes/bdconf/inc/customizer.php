@@ -11,10 +11,32 @@ function bdc_mod( $key ) {
 		'hero_highlight'  => __( 'meet, debate and deal.', 'bdconf' ),
 		'hero_text'       => get_bloginfo( 'description' ),
 		'hero_image'      => '',
+		'hero_kicker'     => get_bloginfo( 'name' ),
+		'hero_btn1_label' => __( 'Explore events', 'bdconf' ),
+		'hero_btn1_url'   => '',
+		'hero_btn2_label' => __( 'Partner with us', 'bdconf' ),
+		'hero_event_mode' => 'auto',
+		'hero_event_id'   => 0,
+		'hero_countdown'  => true,
+		'hero_ticket_btn' => __( 'Reserve your seat', 'bdconf' ),
+		'hero_title_size' => 128,
+		'hero_text_size'  => 18,
+		'hero_accent'     => 'red',
+		'hero_overlay'    => 85,
+		'hero_height'     => 'standard',
+		'hero_ticker'     => true,
 		'partner_url'     => home_url( '/contact-us/' ),
 		'delegates'       => '',
 		'delegates_label' => __( 'Delegates hosted', 'bdconf' ),
 		'newsletter_form' => '',
+		'banner_show'     => true,
+		'banner_image'    => '',
+		'banner_eyebrow'  => __( 'CEO Forum 2026', 'bdconf' ),
+		'banner_title'    => __( 'From stability to shared prosperity', 'bdconf' ),
+		'banner_text'     => __( 'An exclusive, closed-door engagement for top executives to discuss leadership, governance, economic trends and strategic decision-making, with candid dialogue and high-level insight from industry experts.', 'bdconf' ),
+		'banner_button'   => __( 'Explore the CEO Forum', 'bdconf' ),
+		'banner_url'      => 'https://ceoforum.businessday.ng/',
+		'banner_new_tab'  => true,
 		'email'           => '',
 		'phone'           => '',
 		'address'         => '',
@@ -71,29 +93,52 @@ add_action(
 			);
 		};
 
+		// The hero has its own screen: Home page in the admin menu (inc/hero-settings.php).
+
 		$wp_customize->add_section(
-			'bdc_hero',
+			'bdc_banner',
 			array(
-				'title' => __( 'Hero', 'bdconf' ),
-				'panel' => 'bdc_home',
+				'title'       => __( 'Feature banner', 'bdconf' ),
+				'panel'       => 'bdc_home',
+				'description' => __( 'A large image banner with a title, description and button, shown after the upcoming events.', 'bdconf' ),
 			)
 		);
-		$text( 'bdc_hero', 'hero_title', __( 'Headline', 'bdconf' ) );
-		$text( 'bdc_hero', 'hero_highlight', __( 'Headline highlight (shown in italics)', 'bdconf' ) );
-		$text( 'bdc_hero', 'hero_text', __( 'Intro text', 'bdconf' ), 'textarea' );
-		$text( 'bdc_hero', 'partner_url', __( '“Partner with us” link', 'bdconf' ), 'url' );
-		$wp_customize->add_setting( 'bdc_hero_image', array( 'sanitize_callback' => 'absint' ) );
+		$checkbox = function ( $section, $key, $label ) use ( $wp_customize ) {
+			$wp_customize->add_setting(
+				'bdc_' . $key,
+				array(
+					'default'           => bdc_mod( $key ),
+					'sanitize_callback' => fn( $value ) => (bool) $value,
+				)
+			);
+			$wp_customize->add_control(
+				'bdc_' . $key,
+				array(
+					'section' => $section,
+					'label'   => $label,
+					'type'    => 'checkbox',
+				)
+			);
+		};
+		$checkbox( 'bdc_banner', 'banner_show', __( 'Show the banner', 'bdconf' ) );
+		$wp_customize->add_setting( 'bdc_banner_image', array( 'sanitize_callback' => 'absint' ) );
 		$wp_customize->add_control(
 			new WP_Customize_Media_Control(
 				$wp_customize,
-				'bdc_hero_image',
+				'bdc_banner_image',
 				array(
-					'section'   => 'bdc_hero',
-					'label'     => __( 'Background photo (optional)', 'bdconf' ),
+					'section'   => 'bdc_banner',
+					'label'     => __( 'Banner image', 'bdconf' ),
 					'mime_type' => 'image',
 				)
 			)
 		);
+		$text( 'bdc_banner', 'banner_eyebrow', __( 'Small label above the title', 'bdconf' ) );
+		$text( 'bdc_banner', 'banner_title', __( 'Title', 'bdconf' ) );
+		$text( 'bdc_banner', 'banner_text', __( 'Description', 'bdconf' ), 'textarea' );
+		$text( 'bdc_banner', 'banner_button', __( 'Button text', 'bdconf' ) );
+		$text( 'bdc_banner', 'banner_url', __( 'Button link', 'bdconf' ), 'url' );
+		$checkbox( 'bdc_banner', 'banner_new_tab', __( 'Open the link in a new tab', 'bdconf' ) );
 
 		$wp_customize->add_section(
 			'bdc_stats',
