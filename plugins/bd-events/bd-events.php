@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       BD Events
  * Description:       Event manager for BusinessDay Conferences: events with built-in registration forms, automatic closing, organiser dashboard, CSV export, contacts and email campaigns.
- * Version:     1.5.1
+ * Version:     1.7.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            BusinessDay Conferences
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BDE_VERSION', '1.5.1' );
+define( 'BDE_VERSION', '1.7.0' );
 define( 'BDE_DB_VERSION', '2' );
 define( 'BDE_FILE', __FILE__ );
 define( 'BDE_DIR', plugin_dir_path( __FILE__ ) );
@@ -36,6 +36,8 @@ require_once BDE_DIR . 'includes/class-bde-speakers.php';
 require_once BDE_DIR . 'includes/class-bde-admin-ui.php';
 require_once BDE_DIR . 'includes/class-bde-confirmations.php';
 require_once BDE_DIR . 'includes/class-bde-email-editor.php';
+require_once BDE_DIR . 'includes/class-bde-galleries.php';
+require_once BDE_DIR . 'includes/class-bde-insights.php';
 
 // The mail queue runs every minute.
 add_filter(
@@ -71,5 +73,6 @@ add_action(
 		BDE_Speakers::init();
 		BDE_Admin_UI::init();
 		BDE_Confirmations::init();
+		BDE_Galleries::init();
 	}
 );

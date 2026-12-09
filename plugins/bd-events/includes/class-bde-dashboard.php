@@ -23,6 +23,7 @@ class BDE_Dashboard {
 		}
 		wp_enqueue_style( 'bde-dashboard', BDE_URL . 'assets/dashboard.css', array(), BDE_VERSION );
 		wp_enqueue_script( 'bde-dashboard', BDE_URL . 'assets/dashboard.js', array(), BDE_VERSION, true );
+		BDE_Insights::assets();
 		BDE_Email_Editor::assets();
 	}
 
@@ -204,153 +205,111 @@ class BDE_Dashboard {
 	/* ---- Overview ------------------------------------------------------- */
 
 	private static function overview( $user, $events ) {
-		$ids      = array_map( 'intval', wp_list_pluck( $events, 'ID' ) );
-		$open     = array();
-		$closed   = array();
-		$total    = 0;
-		$next_id  = 0;
-		$next_ts  = PHP_INT_MAX;
-		foreach ( $events as $event ) {
-			$total += bde_count_registrations( $event->ID );
-			if ( 'closed' === bde_event_state( $event->ID ) ) {
-				$closed[] = $event;
-				continue;
+		$ids     = array_map( 'intval', wp_list_pluck( $events, 'ID' ) );
+		$admin   = bde_is_event_admin( $user->ID );
+		$daily   = BDE_Insights::daily( $ids, 60 );
+		$week    = array_sum( array_slice( $daily, -7 ) );
+		$prev    = array_sum( array_slice( $daily, -14, 7 ) );
+		$total   = array_sum( BDE_Insights::counts( $ids ) );
+		$groups  = BDE_Insights::event_rows(
+			$events,
+			function ( $id ) {
+				return bde_dashboard_url( array( 'event' => $id ) );
 			}
-			$open[] = $event;
-			$start  = (int) get_post_meta( $event->ID, '_bde_start_ts', true );
-			if ( $start && $start < $next_ts ) {
-				$next_ts = $start;
-				$next_id = $event->ID;
-			}
-		}
-		$week   = bde_count_registrations_since( time() - 7 * DAY_IN_SECONDS, $ids );
-		$recent = bde_recent_registrations( 6, $ids );
+		);
+		$open    = count( $groups['upcoming'] );
+		// The nearest event that hasn't ended.
+		$next_id = $groups['upcoming'] ? $groups['upcoming'][0]['id'] : 0;
 
 		$summary = $open
-			/* translators: 1: number of upcoming events, 2: number of registrations */
-			? sprintf( _n( 'You have %1$s upcoming event and %2$s registrations across your events.', 'You have %1$s upcoming events and %2$s registrations across your events.', count( $open ), 'bd-events' ), number_format_i18n( count( $open ) ), number_format_i18n( $total ) )
-			: __( 'You have no upcoming events right now. New assignments from the events team will appear here.', 'bd-events' );
+			/* translators: 1: number of upcoming events, 2: number of registrations this week */
+			? sprintf( _n( '%1$s upcoming event · %2$s new registrations this week', '%1$s upcoming events · %2$s new registrations this week', $open, 'bd-events' ), number_format_i18n( $open ), number_format_i18n( $week ) )
+			: __( 'No upcoming events right now. New assignments from the events team will appear here.', 'bd-events' );
 		?>
-		<section class="bdo-welcome">
-			<div class="bdo-welcome__copy">
-				<p class="bdo-eyebrow bdo-eyebrow--light"><?php echo esc_html( wp_date( 'l, j F Y' ) ); ?></p>
-				<h1 class="bdo-welcome__title"><?php esc_html_e( 'Welcome back,', 'bd-events' ); ?> <span><?php echo esc_html( self::first_name( $user ) ); ?></span></h1>
-				<p class="bdo-welcome__text"><?php echo esc_html( $summary ); ?></p>
-			</div>
-			<?php if ( $next_id ) : ?>
-				<a class="bdo-next" href="<?php echo esc_url( bde_dashboard_url( array( 'event' => $next_id ) ) ); ?>">
-					<?php self::thumb( $next_id, 'bdo-next__img' ); ?>
-					<span class="bdo-next__body">
-						<span class="bdo-next__label"><?php esc_html_e( 'Next up', 'bd-events' ); ?></span>
-						<strong class="bdo-next__title"><?php echo esc_html( get_the_title( $next_id ) ); ?></strong>
-						<span class="bdo-next__meta"><?php echo esc_html( bde_format_date_range( $next_id ) ); ?></span>
-						<span class="bdo-next__count">
-							<?php
-							$days = max( 0, (int) ceil( ( $next_ts - time() ) / DAY_IN_SECONDS ) );
-							echo esc_html( $next_ts > time() ? sprintf( /* translators: %d: days */ _n( '%d day to go', '%d days to go', $days, 'bd-events' ), $days ) : __( 'Happening now', 'bd-events' ) );
-							?>
-						</span>
-					</span>
-				</a>
-			<?php endif; ?>
-		</section>
-
-		<section class="bdo-kpis" aria-label="<?php esc_attr_e( 'Key numbers', 'bd-events' ); ?>">
+		<div class="bdi bdi--organiser">
 			<?php
-			self::kpi( 'calendar', bde_is_event_admin( $user->ID ) ? __( 'All events', 'bd-events' ) : __( 'Assigned events', 'bd-events' ), number_format_i18n( count( $events ) ), false, __( 'On your dashboard', 'bd-events' ) );
-			self::kpi( 'clock', __( 'Upcoming', 'bd-events' ), number_format_i18n( count( $open ) ), false, __( 'Still to happen', 'bd-events' ) );
-			self::kpi( 'users', __( 'Registrants', 'bd-events' ), number_format_i18n( $total ), false, __( 'Across your events', 'bd-events' ) );
-			self::kpi( 'trend', __( 'New this week', 'bd-events' ), number_format_i18n( $week ), true, __( 'Last 7 days', 'bd-events' ) );
+			BDE_Insights::hero(
+				self::first_name( $user ),
+				$summary,
+				array_filter(
+					array(
+						$total ? array( __( 'All registrants', 'bd-events' ), bde_dashboard_url( array( 'view' => 'registrants' ) ), 'users', true ) : null,
+						array( __( 'Events calendar', 'bd-events' ), get_post_type_archive_link( BDE_POST_TYPE ), 'calendar', false, true ),
+						$admin ? array( __( 'Admin', 'bd-events' ), admin_url(), 'edit' ) : null,
+					)
+				)
+			);
+
+			BDE_Insights::kpis(
+				array(
+					array(
+						'label' => $admin ? __( 'All events', 'bd-events' ) : __( 'Your events', 'bd-events' ),
+						'value' => count( $events ),
+						'icon'  => 'calendar',
+						/* translators: %s: number of upcoming events */
+						'note'  => sprintf( _n( '%s still to happen', '%s still to happen', $open, 'bd-events' ), number_format_i18n( $open ) ),
+					),
+					array(
+						'label' => __( 'Registrants', 'bd-events' ),
+						'value' => $total,
+						'icon'  => 'users',
+						'url'   => $total ? bde_dashboard_url( array( 'view' => 'registrants' ) ) : '',
+						'note'  => __( 'Across your events', 'bd-events' ),
+						'spark' => array_slice( $daily, -14 ),
+					),
+					array(
+						'label'  => __( 'Last 7 days', 'bd-events' ),
+						'value'  => $week,
+						'icon'   => 'trend',
+						'delta'  => $week - $prev,
+						'spark'  => array_slice( $daily, -7 ),
+						'accent' => true,
+					),
+					array(
+						'label' => __( 'Emails sent', 'bd-events' ),
+						'value' => self::emails_sent( $ids ),
+						'icon'  => 'mail',
+						'note'  => __( 'To your registrants', 'bd-events' ),
+					),
+				)
+			);
 			?>
-		</section>
-
-		<div class="bdo-cols">
-			<section class="bdo-panel" data-bdo-tabs>
-				<header class="bdo-panel__head">
-					<h2><?php esc_html_e( 'Your events', 'bd-events' ); ?></h2>
-					<div class="bdo-seg" role="tablist">
-						<button type="button" role="tab" class="is-active" aria-selected="true" data-bdo-tab="open"><?php esc_html_e( 'Upcoming', 'bd-events' ); ?> <span><?php echo count( $open ); ?></span></button>
-						<button type="button" role="tab" aria-selected="false" data-bdo-tab="closed"><?php esc_html_e( 'Closed', 'bd-events' ); ?> <span><?php echo count( $closed ); ?></span></button>
-					</div>
-				</header>
-				<?php foreach ( array( 'open' => $open, 'closed' => $closed ) as $key => $list ) : ?>
-					<div class="bdo-tabpanel" data-bdo-panel="<?php echo esc_attr( $key ); ?>" <?php echo 'open' === $key ? '' : 'hidden'; ?>>
-						<?php if ( ! $list ) : ?>
-							<?php
-							'open' === $key
-								? self::empty_state( __( 'No upcoming events', 'bd-events' ), __( 'When the events team assigns you to an event, it will show up here.', 'bd-events' ) )
-								: self::empty_state( __( 'No closed events yet', 'bd-events' ), __( 'Events move here once they end.', 'bd-events' ) );
-							?>
-						<?php else : ?>
-							<ul class="bdo-events">
-								<?php foreach ( $list as $event ) : ?>
-									<li>
-										<a class="bdo-event" href="<?php echo esc_url( bde_dashboard_url( array( 'event' => $event->ID ) ) ); ?>">
-											<?php self::thumb( $event->ID ); ?>
-											<span class="bdo-event__main">
-												<strong class="bdo-event__title"><?php echo esc_html( get_the_title( $event ) ); ?></strong>
-												<span class="bdo-event__meta">
-													<?php if ( bde_format_date_range( $event->ID ) ) : ?>
-														<?php echo self::icon( 'calendar' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo esc_html( bde_format_date_range( $event->ID ) ); ?>
-													<?php endif; ?>
-													<?php if ( bde_location( $event->ID ) ) : ?>
-														<?php echo self::icon( 'pin' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo esc_html( bde_location( $event->ID ) ); ?>
-													<?php endif; ?>
-												</span>
-											</span>
-											<?php self::pill( $event->ID ); ?>
-											<span class="bdo-event__count"><strong><?php echo esc_html( number_format_i18n( bde_count_registrations( $event->ID ) ) ); ?></strong><span><?php esc_html_e( 'registered', 'bd-events' ); ?></span></span>
-											<span class="bdo-event__go"><?php echo self::icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-										</a>
-									</li>
-								<?php endforeach; ?>
-							</ul>
-						<?php endif; ?>
-					</div>
-				<?php endforeach; ?>
-			</section>
-
-			<section class="bdo-panel">
-				<header class="bdo-panel__head">
-					<h2><?php esc_html_e( 'Latest registrations', 'bd-events' ); ?></h2>
-					<?php if ( $recent ) : ?>
-						<a class="bdo-linkbtn" href="<?php echo esc_url( bde_dashboard_url( array( 'view' => 'registrants' ) ) ); ?>"><?php esc_html_e( 'View all', 'bd-events' ); ?></a>
-					<?php endif; ?>
-				</header>
-				<?php if ( $recent ) : ?>
-					<ul class="bdo-feed">
-						<?php foreach ( $recent as $item ) : ?>
-							<li>
-								<span class="bdo-feed__avatar" aria-hidden="true"><?php echo esc_html( mb_strtoupper( mb_substr( $item['name'], 0, 1 ) ) ); ?></span>
-								<span class="bdo-feed__text">
-									<strong><?php echo esc_html( $item['name'] ); ?></strong>
-									<span><?php echo esc_html( get_the_title( $item['event'] ) ); ?></span>
-								</span>
-								<time datetime="<?php echo esc_attr( gmdate( 'c', $item['time'] ) ); ?>"><?php echo esc_html( human_time_diff( $item['time'] ) ); ?></time>
-							</li>
-						<?php endforeach; ?>
-					</ul>
-				<?php else : ?>
-					<?php self::empty_state( __( 'No registrations yet', 'bd-events' ), __( 'New sign-ups for your events will appear here as they come in.', 'bd-events' ) ); ?>
-				<?php endif; ?>
-			</section>
+			<div class="bdi-grid">
+				<div class="bdi-col">
+					<?php
+					BDE_Insights::next_up(
+						$next_id,
+						$next_id ? array(
+							array( __( 'Registrants', 'bd-events' ), bde_dashboard_url( array( 'event' => $next_id ) ), true ),
+							array( __( 'Email them', 'bd-events' ), bde_dashboard_url( array( 'event' => $next_id ) ) . '#bde-email' ),
+							array( __( 'Event page', 'bd-events' ), get_permalink( $next_id ), false, true ),
+						) : array(),
+						__( 'When the events team assigns you to an event, it will show up here.', 'bd-events' )
+					);
+					BDE_Insights::events( $groups, $admin ? __( 'All events', 'bd-events' ) : __( 'Your events', 'bd-events' ) );
+					?>
+				</div>
+				<div class="bdi-col">
+					<?php
+					BDE_Insights::chart( $daily );
+					BDE_Insights::feed( bde_recent_registrations( 8, $ids ), __( 'Latest sign-ups', 'bd-events' ), array( __( 'View all', 'bd-events' ), bde_dashboard_url( array( 'view' => 'registrants' ) ) ) );
+					?>
+				</div>
+			</div>
 		</div>
 		<?php
 	}
 
-	private static function kpi( $icon, $label, $value, $accent = false, $note = '' ) {
-		?>
-		<div class="bdo-kpi<?php echo $accent ? ' bdo-kpi--accent' : ''; ?>">
-			<span class="bdo-kpi__icon"><?php echo self::icon( $icon ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-			<span class="bdo-kpi__body">
-				<span class="bdo-kpi__label"><?php echo esc_html( $label ); ?></span>
-				<strong class="bdo-kpi__value"><?php echo esc_html( $value ); ?></strong>
-				<?php if ( $note ) : ?>
-					<span class="bdo-kpi__note"><?php echo esc_html( $note ); ?></span>
-				<?php endif; ?>
-			</span>
-		</div>
-		<?php
+	/**
+	 * Emails sent to registrants of these events.
+	 */
+	private static function emails_sent( array $ids ) {
+		if ( ! $ids ) {
+			return 0;
+		}
+		global $wpdb;
+		$t = bde_campaigns_table();
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM $t WHERE event_id IN (" . implode( ',', array_map( 'intval', $ids ) ) . ')' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- integers only.
 	}
 
 	/* ---- Event view ----------------------------------------------------- */
@@ -389,21 +348,43 @@ class BDE_Dashboard {
 			</div>
 		</section>
 
-		<section class="bdo-kpis">
+		<div class="bdi bdi--inline">
 			<?php
-			self::kpi( 'users', __( 'Registrants', 'bd-events' ), number_format_i18n( count( $rows ) ), false, __( 'Signed up so far', 'bd-events' ) );
-			self::kpi( 'trend', __( 'Last 7 days', 'bd-events' ), number_format_i18n( $week ), true, __( 'New sign-ups', 'bd-events' ) );
-			self::kpi(
-				'clock',
-				__( 'Latest sign-up', 'bd-events' ),
-				$last ? human_time_diff( $last ) : '—',
-				false,
-				/* translators: %s: date and time of the latest registration */
-				$last ? sprintf( __( 'ago · %s', 'bd-events' ), wp_date( 'j M, g:i a', $last ) ) : __( 'No sign-ups yet', 'bd-events' )
+			$daily = BDE_Insights::daily( array( $event_id ), 14 );
+			BDE_Insights::kpis(
+				array(
+					array(
+						'label' => __( 'Registrants', 'bd-events' ),
+						'value' => count( $rows ),
+						'icon'  => 'users',
+						'note'  => __( 'Signed up so far', 'bd-events' ),
+						'spark' => $daily,
+					),
+					array(
+						'label'  => __( 'Last 7 days', 'bd-events' ),
+						'value'  => $week,
+						'icon'   => 'trend',
+						'delta'  => $week - array_sum( array_slice( $daily, 0, 7 ) ),
+						'spark'  => array_slice( $daily, -7 ),
+						'accent' => true,
+					),
+					array(
+						'label' => __( 'Latest sign-up', 'bd-events' ),
+						'text'  => $last ? human_time_diff( $last ) : '—',
+						'icon'  => 'clock',
+						/* translators: %s: date and time of the latest registration */
+						'note'  => $last ? sprintf( __( 'ago · %s', 'bd-events' ), wp_date( 'j M, g:i a', $last ) ) : __( 'No sign-ups yet', 'bd-events' ),
+					),
+					array(
+						'label' => __( 'Emails sent', 'bd-events' ),
+						'value' => count( $emails ),
+						'icon'  => 'mail',
+						'note'  => __( 'To registrants', 'bd-events' ),
+					),
+				)
 			);
-			self::kpi( 'mail', __( 'Emails sent', 'bd-events' ), number_format_i18n( count( $emails ) ), false, __( 'To registrants', 'bd-events' ) );
 			?>
-		</section>
+		</div>
 
 		<div class="bdo-tabs" role="tablist" data-bdo-tabs-nav>
 			<button type="button" role="tab" class="is-active" aria-selected="true" data-bdo-view="registrants"><?php echo self::icon( 'users' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'Registrants', 'bd-events' ); ?> <span><?php echo count( $rows ); ?></span></button>
@@ -486,14 +467,42 @@ class BDE_Dashboard {
 			</div>
 		</section>
 
-		<section class="bdo-kpis">
+		<div class="bdi bdi--inline">
 			<?php
-			self::kpi( 'users', __( 'Registrations', 'bd-events' ), number_format_i18n( count( $rows ) ), false, __( 'Across all events', 'bd-events' ) );
-			self::kpi( 'user', __( 'People', 'bd-events' ), number_format_i18n( $people ), false, __( 'Unique emails', 'bd-events' ) );
-			self::kpi( 'trend', __( 'Last 7 days', 'bd-events' ), number_format_i18n( $week ), true, __( 'New sign-ups', 'bd-events' ) );
-			self::kpi( 'calendar', __( 'Events', 'bd-events' ), number_format_i18n( $with ), false, __( 'With sign-ups', 'bd-events' ) );
+			$daily = BDE_Insights::daily( $ids, 14 );
+			BDE_Insights::kpis(
+				array(
+					array(
+						'label' => __( 'Registrations', 'bd-events' ),
+						'value' => count( $rows ),
+						'icon'  => 'users',
+						'note'  => __( 'Across all events', 'bd-events' ),
+						'spark' => $daily,
+					),
+					array(
+						'label' => __( 'People', 'bd-events' ),
+						'value' => $people,
+						'icon'  => 'user',
+						'note'  => __( 'Unique emails', 'bd-events' ),
+					),
+					array(
+						'label'  => __( 'Last 7 days', 'bd-events' ),
+						'value'  => $week,
+						'icon'   => 'trend',
+						'delta'  => $week - array_sum( array_slice( $daily, 0, 7 ) ),
+						'spark'  => array_slice( $daily, -7 ),
+						'accent' => true,
+					),
+					array(
+						'label' => __( 'Events', 'bd-events' ),
+						'value' => $with,
+						'icon'  => 'calendar',
+						'note'  => __( 'With sign-ups', 'bd-events' ),
+					),
+				)
+			);
 			?>
-		</section>
+		</div>
 
 		<div class="bdo-tabs" role="tablist" data-bdo-tabs-nav>
 			<button type="button" role="tab" class="is-active" aria-selected="true" data-bdo-view="registrants"><?php echo self::icon( 'users' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'Registrants', 'bd-events' ); ?> <span><?php echo count( $rows ); ?></span></button>

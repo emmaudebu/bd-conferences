@@ -180,7 +180,7 @@ class BDC_Home_Settings {
 			'events_link_label'     => 'text',
 			'events_columns'        => 'pick:3|2|4',
 			'events_rows'           => 'int:1:4',
-			'events_soon_row'       => 'bool',
+			'events_style'          => 'pick:soon|mixed|card',
 			'events_filters'        => 'bool',
 			'featured_kicker'       => 'text',
 			'featured_title'        => 'text',
@@ -713,7 +713,20 @@ class BDC_Home_Settings {
 			</div>
 			<?php self::slider( 'events_rows', __( 'Rows', 'bdconf' ), 1, 4, '' ); ?>
 			<p class="bdh-hint" data-bdh-total><?php esc_html_e( 'Shows up to', 'bdconf' ); ?> <strong data-bdh-total-count></strong> <?php esc_html_e( 'events.', 'bdconf' ); ?></p>
-			<?php self::toggle( 'events_soon_row', __( 'First row in the “coming up soon” style', 'bdconf' ), __( 'The nearest events get the large photo cards with a countdown.', 'bdconf' ) ); ?>
+			<div class="bdh-field">
+				<span class="bdh-label"><?php esc_html_e( 'Card design', 'bdconf' ); ?></span>
+				<?php
+				self::segmented(
+					'events_style',
+					array(
+						'soon'  => __( 'All photo cards', 'bdconf' ),
+						'mixed' => __( 'Photo cards first row', 'bdconf' ),
+						'card'  => __( 'All white cards', 'bdconf' ),
+					)
+				);
+				?>
+				<p class="bdh-hint"><?php esc_html_e( 'Photo cards show the poster full-bleed with a countdown; white cards show it inset with a short summary.', 'bdconf' ); ?></p>
+			</div>
 			<?php self::toggle( 'events_filters', __( 'Show event type filters', 'bdconf' ), __( 'Buttons to filter the cards by Conference, Awards and so on.', 'bdconf' ) ); ?>
 		</section>
 		<?php

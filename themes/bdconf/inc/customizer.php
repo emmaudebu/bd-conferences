@@ -52,7 +52,7 @@ function bdc_mod( $key ) {
 			'events_link_label'      => __( 'See all events', 'bdconf' ),
 			'events_columns'         => '3',
 			'events_rows'            => 2,
-			'events_soon_row'        => true,
+			'events_style'           => 'soon',
 			'events_filters'         => true,
 
 			'featured_show'          => true,

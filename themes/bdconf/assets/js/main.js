@@ -6,7 +6,7 @@
 	// Scroll reveal: sections, cards and photos rise into view.
 	var revealTargets = document.querySelectorAll(
 		'.entry-content > *, .entry-content .wp-block-column, .entry-content .wp-block-gallery > figure, ' +
-		'.entry-content .awardees li, .entry-content .gallery-index > .wp-block-group, .ecard, .sibling, .speaker, .highlight, .ft'
+		'.entry-content .awardees li, .entry-content .gallery-index > .wp-block-group, .gcard, .ecard, .sibling, .speaker, .highlight, .ft'
 	);
 	if ( revealTargets.length && 'IntersectionObserver' in window && ! prefersReduced ) {
 		document.documentElement.classList.add( 'has-reveal' );
@@ -51,19 +51,28 @@
 		box.setAttribute( 'aria-modal', 'true' );
 		box.setAttribute( 'aria-label', 'Photo viewer' );
 		box.innerHTML =
-			'<div class="lb__top"><span class="lb__count"></span><button type="button" class="lb__close" aria-label="Close">' +
-			'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+			'<div class="lb__top"><span class="lb__count"></span><div class="lb__tools">' +
+			'<a class="lb__tool lb__download" download aria-label="Download photo" title="Download photo">' +
+			'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg></a>' +
+			'<button type="button" class="lb__tool lb__share" aria-label="Share" title="Share">' +
+			'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button>' +
+			'<span class="lb__toast" aria-live="polite"></span>' +
+			'<button type="button" class="lb__close" aria-label="Close">' +
+			'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>' +
 			'<div class="lb__stage"><button type="button" class="lb__prev" aria-label="Previous photo">' +
 			'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>' +
 			'<img class="lb__img" alt="">' +
 			'<button type="button" class="lb__next" aria-label="Next photo">' +
 			'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div>' +
-			'<div class="lb__thumbs"></div>';
+			'<p class="lb__caption" hidden></p><div class="lb__thumbs"></div>';
 		document.body.appendChild( box );
 
 		var lbImg = box.querySelector( '.lb__img' );
 		var lbCount = box.querySelector( '.lb__count' );
 		var lbThumbs = box.querySelector( '.lb__thumbs' );
+		var lbCaption = box.querySelector( '.lb__caption' );
+		var lbDownload = box.querySelector( '.lb__download' );
+		var lbToast = box.querySelector( '.lb__toast' );
 		var set = [];
 		var current = 0;
 		var opener = null;
@@ -78,7 +87,11 @@
 				lbImg.classList.remove( 'is-loading' );
 			};
 			next.src = biggest( set[ current ] );
+			lbDownload.href = next.src;
 			lbCount.textContent = ( current + 1 ) + ' / ' + set.length;
+			var caption = set[ current ].closest( 'figure' ).querySelector( 'figcaption' );
+			lbCaption.textContent = caption ? caption.textContent : '';
+			lbCaption.hidden = ! caption;
 			Array.prototype.forEach.call( lbThumbs.children, function ( thumb, i ) {
 				thumb.classList.toggle( 'is-current', i === current );
 				if ( i === current ) {
@@ -137,6 +150,23 @@
 		} );
 
 		box.querySelector( '.lb__close' ).addEventListener( 'click', close );
+		// Share the page (with the phone's share sheet where there is one), or copy its link.
+		box.querySelector( '.lb__share' ).addEventListener( 'click', function () {
+			var url = window.location.href.split( '#' )[ 0 ];
+			if ( navigator.share ) {
+				navigator.share( { title: document.title, url: url } ).catch( function () {} );
+				return;
+			}
+			if ( navigator.clipboard ) {
+				navigator.clipboard.writeText( url ).then( function () {
+					lbToast.textContent = 'Link copied';
+					lbToast.classList.add( 'is-on' );
+					window.setTimeout( function () {
+						lbToast.classList.remove( 'is-on' );
+					}, 1800 );
+				} );
+			}
+		} );
 		box.querySelector( '.lb__prev' ).addEventListener( 'click', function () {
 			show( current - 1 );
 		} );
@@ -445,6 +475,75 @@
 			}, 4500 );
 		}
 	} );
+
+	// Gallery page: year and event type filters work together.
+	var gfilters = document.querySelector( '[data-gfilters]' );
+	var gcards = document.querySelector( '[data-gcards]' );
+	if ( gfilters && gcards ) {
+		var gnone = document.querySelector( '[data-gcards-none]' );
+		var chosen = {};
+		gfilters.addEventListener( 'click', function ( event ) {
+			var chip = event.target.closest( '[data-value]' );
+			if ( ! chip ) {
+				return;
+			}
+			var group = chip.closest( '[data-gfilter]' );
+			group.querySelectorAll( '[data-value]' ).forEach( function ( other ) {
+				other.classList.toggle( 'is-active', other === chip );
+				other.setAttribute( 'aria-pressed', other === chip ? 'true' : 'false' );
+			} );
+			chosen[ group.getAttribute( 'data-gfilter' ) ] = chip.getAttribute( 'data-value' );
+			var shown = 0;
+			gcards.querySelectorAll( '.gcard' ).forEach( function ( card ) {
+				var show = Object.keys( chosen ).every( function ( key ) {
+					var value = chosen[ key ];
+					return value === '*' || ( card.getAttribute( 'data-' + key ) || '' ).split( ' ' ).indexOf( value ) !== -1;
+				} );
+				card.hidden = ! show;
+				shown += show ? 1 : 0;
+			} );
+			gcards.classList.toggle( 'is-filtered', Object.keys( chosen ).some( function ( key ) {
+				return chosen[ key ] !== '*';
+			} ) );
+			gnone.hidden = shown > 0;
+		} );
+	}
+
+	// Gallery cards flick through a few of their photos on hover.
+	if ( window.matchMedia( '(hover: hover)' ).matches && ! window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
+		document.querySelectorAll( '.gcard[data-preview]' ).forEach( function ( card ) {
+			var urls = JSON.parse( card.getAttribute( 'data-preview' ) || '[]' );
+			var media = card.querySelector( '.gcard__media' );
+			var layers = null;
+			var timer = null;
+			var step = 0;
+			card.addEventListener( 'mouseenter', function () {
+				if ( ! layers ) {
+					layers = urls.map( function ( url ) {
+						var img = document.createElement( 'img' );
+						img.src = url;
+						img.alt = '';
+						img.className = 'gcard__peek';
+						media.appendChild( img );
+						return img;
+					} );
+				}
+				timer = window.setInterval( function () {
+					layers.forEach( function ( img, i ) {
+						img.classList.toggle( 'is-on', i === step % ( layers.length + 1 ) );
+					} );
+					step++;
+				}, 1100 );
+			} );
+			card.addEventListener( 'mouseleave', function () {
+				window.clearInterval( timer );
+				step = 0;
+				( layers || [] ).forEach( function ( img ) {
+					img.classList.remove( 'is-on' );
+				} );
+			} );
+		} );
+	}
 
 	// Event type filter chips.
 	document.querySelectorAll( '[data-filter-group]' ).forEach( function ( group ) {

@@ -46,6 +46,14 @@ function bdc_meta_description() {
 		$lead  = get_the_title( $id ) . ( $facts ? ' · ' . implode( ' · ', $facts ) : '' ) . '.';
 		return bdc_seo_trim( $lead . ( mb_strlen( $summary ) > 30 ? ' ' . $summary : ' ' . __( 'A BusinessDay Conferences event. See the details and how to attend.', 'bdconf' ) ) );
 	}
+	if ( is_singular( 'bd_gallery' ) && function_exists( 'bde_gallery_info' ) ) {
+		$id    = get_queried_object_id();
+		$info  = bde_gallery_info( $id );
+		$facts = array_filter( array( $info['date_label'], $info['location'] ) );
+		/* translators: 1: number of photos, 2: gallery name */
+		$lead = sprintf( _n( '%1$s photo from %2$s', '%1$s photos from %2$s', $info['count'], 'bdconf' ), number_format_i18n( $info['count'] ), get_the_title( $id ) ) . ( $facts ? ' · ' . implode( ' · ', $facts ) : '' ) . '.';
+		return bdc_seo_trim( $lead . ' ' . ( $info['description'] ? $info['description'] : __( 'Browse the full gallery from this BusinessDay Conferences event.', 'bdconf' ) ) );
+	}
 	if ( is_singular() ) {
 		$id   = get_queried_object_id();
 		$text = has_excerpt( $id ) ? get_the_excerpt( $id ) : get_post_field( 'post_content', $id );
@@ -56,6 +64,10 @@ function bdc_meta_description() {
 		return 'past' === get_query_var( 'when' )
 			? __( 'Conferences, summits and award nights convened by BusinessDay across Nigeria. Browse past events, photos and highlights.', 'bdconf' )
 			: __( 'Upcoming BusinessDay conferences, summits, roundtables and award nights in Lagos, Abuja and beyond. See dates, venues and register.', 'bdconf' );
+	}
+	if ( is_post_type_archive( 'bd_gallery' ) && class_exists( 'BDE_Galleries' ) ) {
+		$intro = BDE_Galleries::settings()['intro'];
+		return bdc_seo_trim( $intro ? $intro : __( 'Photos from BusinessDay conferences, summits and award nights.', 'bdconf' ) );
 	}
 	if ( is_tax( 'bd_event_type' ) ) {
 		$term = get_queried_object();
@@ -77,6 +89,9 @@ function bdc_meta_image() {
 		if ( ! $id && preg_match( '/wp-image-(\d+)/', (string) get_post_field( 'post_content', get_queried_object_id() ), $m ) ) {
 			$id = (int) $m[1];
 		}
+	} elseif ( is_post_type_archive( 'bd_gallery' ) && ! empty( $GLOBALS['wp_query']->posts ) ) {
+		// The newest gallery's cover.
+		$id = (int) get_post_thumbnail_id( $GLOBALS['wp_query']->posts[0] );
 	}
 	foreach ( array( $id, (int) bdc_mod( 'hero_image' ), (int) get_theme_mod( 'custom_logo' ), (int) get_option( 'site_icon' ) ) as $candidate ) {
 		if ( $candidate ) {
@@ -96,6 +111,9 @@ function bdc_meta_image() {
 function bdc_meta_url() {
 	if ( is_singular() ) {
 		return get_permalink( get_queried_object_id() );
+	}
+	if ( is_post_type_archive( 'bd_gallery' ) ) {
+		return get_post_type_archive_link( 'bd_gallery' );
 	}
 	if ( is_post_type_archive( 'bd_event' ) ) {
 		return 'past' === get_query_var( 'when' ) ? add_query_arg( 'when', 'past', get_post_type_archive_link( 'bd_event' ) ) : get_post_type_archive_link( 'bd_event' );
@@ -119,6 +137,10 @@ add_filter(
 			$parts['tagline'] = __( 'Business conferences, summits & awards in Nigeria', 'bdconf' );
 		} elseif ( is_post_type_archive( 'bd_event' ) ) {
 			$parts['title'] = 'past' === get_query_var( 'when' ) ? __( 'Past events', 'bdconf' ) : __( 'Upcoming events', 'bdconf' );
+		} elseif ( is_post_type_archive( 'bd_gallery' ) && class_exists( 'BDE_Galleries' ) ) {
+			$parts['title'] = BDE_Galleries::settings()['title'];
+		} elseif ( is_singular( 'bd_gallery' ) ) {
+			$parts['title'] .= ' ' . __( 'photos', 'bdconf' );
 		} elseif ( is_singular( 'bd_event' ) ) {
 			$date = bde_get_event( get_queried_object_id() )['start'];
 			// Event titles carry their date, which is what people search for.

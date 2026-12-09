@@ -40,7 +40,12 @@ $types    = bdc_mod( 'events_filters' ) ? get_terms(
 				</div>
 			<?php endif; ?>
 			<div class="ecard-grids ecard-grids--cols" data-filter-target="home-events" style="--cols: <?php echo (int) $columns; ?>">
-				<?php bdc_event_grids( $upcoming->posts, '', bdc_mod( 'events_soon_row' ) ? $columns : 0 ); ?>
+				<?php
+				$style = bdc_mod( 'events_style' );
+				'mixed' === $style
+					? bdc_event_grids( $upcoming->posts, '', $columns )
+					: bdc_event_grids( $upcoming->posts, 'card' === $style ? 'card' : 'soon' );
+				?>
 			</div>
 		<?php else : ?>
 			<div class="empty-state">

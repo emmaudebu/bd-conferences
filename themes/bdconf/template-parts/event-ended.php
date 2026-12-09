@@ -13,7 +13,9 @@ $event    = bde_get_event( $event_id );
 $ended    = 'closed' === bde_event_state( $event_id );
 $types    = bdc_event_types( $event_id );
 $count    = bde_count_registrations( $event_id );
-$gallery  = get_page_by_path( 'conference-gallery' );
+// This event's own photos when there's a gallery for it, otherwise all galleries.
+$photos   = function_exists( 'bde_event_gallery' ) ? bde_event_gallery( $event_id ) : 0;
+$gallery  = $photos ? get_permalink( $photos ) : ( post_type_exists( 'bd_gallery' ) ? get_post_type_archive_link( 'bd_gallery' ) : '' );
 $contact  = get_page_by_path( 'contact-us' );
 $form_id  = absint( bdc_mod( 'newsletter_form' ) );
 // Only rooms that still take sign-ups.
@@ -104,7 +106,7 @@ $confetti = array(
 				<div class="wrap__actions">
 					<a class="btn btn--accent" href="<?php echo esc_url( $next ? '#up-next' : get_post_type_archive_link( 'bd_event' ) ); ?>"><?php esc_html_e( 'See what’s coming up', 'bdconf' ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
 					<?php if ( $ended && $gallery ) : ?>
-						<a class="btn btn--ghost" href="<?php echo esc_url( get_permalink( $gallery ) ); ?>"><?php esc_html_e( 'Browse the gallery', 'bdconf' ); ?></a>
+						<a class="btn btn--ghost" href="<?php echo esc_url( $gallery ); ?>"><?php $photos ? esc_html_e( 'See the photos', 'bdconf' ) : esc_html_e( 'Browse the gallery', 'bdconf' ); ?></a>
 					<?php elseif ( ! $ended && $contact ) : ?>
 						<a class="btn btn--ghost" href="<?php echo esc_url( get_permalink( $contact ) ); ?>"><?php esc_html_e( 'Join the waiting list', 'bdconf' ); ?></a>
 					<?php endif; ?>
@@ -136,6 +138,8 @@ $confetti = array(
 			</dl>
 		</div>
 	</section>
+
+	<?php get_template_part( 'template-parts/event-photos', null, array( 'event_id' => $event_id ) ); ?>
 
 	<?php if ( $about ) : ?>
 		<section class="section wrap-record">

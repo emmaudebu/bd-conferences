@@ -5,7 +5,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BDC_VERSION', '1.9.0' );
+define( 'BDC_VERSION', '1.10.0' );
 
 require_once get_template_directory() . '/inc/template-tags.php';
 require_once get_template_directory() . '/inc/customizer.php';
@@ -221,4 +221,19 @@ add_filter(
 	function () {
 		return '…';
 	}
+);
+
+/**
+ * Keep a menu's archive link (Events, Gallery) highlighted on the pages inside it.
+ */
+add_filter(
+	'nav_menu_css_class',
+	function ( $classes, $item ) {
+		if ( 'post_type_archive' === $item->type && is_singular( $item->object ) ) {
+			$classes[] = 'current-menu-item';
+		}
+		return $classes;
+	},
+	10,
+	2
 );

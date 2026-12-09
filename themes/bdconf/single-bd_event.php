@@ -182,6 +182,8 @@ while ( have_posts() ) :
 		</div>
 	</article>
 
+	<?php get_template_part( 'template-parts/event-photos', null, array( 'event_id' => $event_id ) ); ?>
+
 	<?php
 	$related = bde_query_events(
 		'upcoming',
