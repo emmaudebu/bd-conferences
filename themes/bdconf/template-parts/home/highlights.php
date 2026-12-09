@@ -35,7 +35,7 @@ if ( ! $convened ) {
 						<a class="highlight" href="<?php echo esc_url( get_permalink( $item['id'] ) ); ?>" draggable="false">
 							<?php
 							if ( has_post_thumbnail( $item['id'] ) ) {
-								echo get_the_post_thumbnail( $item['id'], 'bdc-card', array( 'loading' => $i < 4 ? 'eager' : 'lazy', 'draggable' => 'false', 'alt' => '' ) );
+								echo get_the_post_thumbnail( $item['id'], 'medium_large', array( 'loading' => $i < 4 ? 'eager' : 'lazy', 'draggable' => 'false', 'alt' => '', 'sizes' => '(max-width: 600px) 80vw, (max-width: 960px) 45vw, 340px' ) );
 							}
 							?>
 							<span class="highlight__num" aria-hidden="true"><?php echo esc_html( str_pad( (string) ( $i + 1 ), 2, '0', STR_PAD_LEFT ) ); ?></span>

@@ -12,10 +12,18 @@ while ( have_posts() ) :
 	$closed   = bde_is_closed( $event_id );
 	$state    = $closed ? 'closed' : bde_event_state( $event_id );
 	$types    = bdc_event_types( $event_id );
-	$form     = bde_registration_form( $event_id );
+	$cta      = bdc_event_cta( $event_id );
+	// The form section only for events that take registrations here; ticket links go straight out.
+	$form     = 'form' === $cta['kind'] ? bde_registration_form( $event_id ) : '';
 	$calendar = bde_calendar_links( $event_id );
 	$share    = rawurlencode( get_permalink() );
 	$title    = rawurlencode( get_the_title() );
+
+	// Closed events get their own full page (template-parts/event-ended.php).
+	if ( $closed ) {
+		get_template_part( 'template-parts/event-ended', null, array( 'event_id' => $event_id ) );
+		continue;
+	}
 	?>
 	<article <?php post_class( 'event' ); ?>>
 		<header class="event-hero">
@@ -71,8 +79,8 @@ while ( have_posts() ) :
 					</dl>
 
 					<div class="event-hero__actions">
-						<?php if ( ! $closed && $form ) : ?>
-							<a class="btn btn--accent" href="#register"><?php esc_html_e( 'Register now', 'bdconf' ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+						<?php if ( in_array( $cta['kind'], array( 'form', 'external' ), true ) ) : ?>
+							<a class="btn btn--accent" href="<?php echo esc_url( $cta['url'] ); ?>"<?php echo $cta['external'] ? ' target="_blank" rel="noopener"' : ''; ?>><?php echo esc_html( $cta['label'] ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
 						<?php endif; ?>
 						<?php if ( $calendar && 'closed' !== $state ) : ?>
 							<details class="dropdown">
@@ -103,11 +111,6 @@ while ( have_posts() ) :
 			</div>
 		</header>
 
-		<?php
-		if ( $closed ) {
-			get_template_part( 'template-parts/event-closed', null, array( 'event_id' => $event_id ) );
-		}
-		?>
 
 		<div class="container event-layout">
 			<div class="event-main">
@@ -161,8 +164,8 @@ while ( have_posts() ) :
 					</dl>
 					<?php if ( $closed ) : ?>
 						<p class="summary-card__closed"><?php esc_html_e( 'This event is closed to new registrations.', 'bdconf' ); ?></p>
-					<?php elseif ( $form ) : ?>
-						<a class="btn btn--accent btn--block" href="#register"><?php esc_html_e( 'Register now', 'bdconf' ); ?></a>
+					<?php elseif ( in_array( $cta['kind'], array( 'form', 'external' ), true ) ) : ?>
+						<a class="btn btn--accent btn--block" href="<?php echo esc_url( $cta['url'] ); ?>"<?php echo $cta['external'] ? ' target="_blank" rel="noopener"' : ''; ?>><?php echo esc_html( $cta['label'] ); ?></a>
 					<?php endif; ?>
 
 					<div class="share">

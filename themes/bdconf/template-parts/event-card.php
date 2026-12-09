@@ -18,7 +18,7 @@ $time     = $event['start'] ? wp_date( get_option( 'time_format', 'g:i a' ), $ev
 // The summary, or the start of the description when no summary was written.
 $excerpt  = wp_trim_words( wp_strip_all_tags( get_the_excerpt() ), 20 );
 $badge    = 'closed' === $state ? __( 'Ended', 'bdconf' ) : ( $types ? $types[0]->name : __( 'Event', 'bdconf' ) );
-$cta      = $closed ? __( 'View event', 'bdconf' ) : __( 'Register now', 'bdconf' );
+$cta      = bdc_event_cta( $event_id )['label'];
 $filters  = implode( ' ', wp_list_pluck( $types, 'slug' ) );
 $star     = '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>';
 ?>

@@ -401,6 +401,27 @@ function bdc_related_pages( $page_id ) {
 	);
 }
 
+/**
+ * What an event's main button says and where it goes, so no button promises a
+ * registration that isn't there.
+ *
+ * @return array{label:string, url:string, external:bool, kind:string}
+ */
+function bdc_event_cta( $event_id ) {
+	$url = get_permalink( $event_id );
+	if ( bde_is_closed( $event_id ) ) {
+		return array( 'label' => __( 'View event', 'bdconf' ), 'url' => $url, 'external' => false, 'kind' => 'closed' );
+	}
+	if ( bde_event_has_form( $event_id ) ) {
+		return array( 'label' => __( 'Register now', 'bdconf' ), 'url' => $url . '#register', 'external' => false, 'kind' => 'form' );
+	}
+	$external = (string) get_post_meta( $event_id, '_bde_external_url', true );
+	if ( $external && 'none' !== get_post_meta( $event_id, '_bde_reg_mode', true ) ) {
+		return array( 'label' => __( 'Get tickets', 'bdconf' ), 'url' => $external, 'external' => true, 'kind' => 'external' );
+	}
+	return array( 'label' => __( 'View details', 'bdconf' ), 'url' => $url, 'external' => false, 'kind' => 'none' );
+}
+
 function bdc_event_types( $event_id ) {
 	$terms = get_the_terms( $event_id, 'bd_event_type' );
 	return ( $terms && ! is_wp_error( $terms ) ) ? $terms : array();

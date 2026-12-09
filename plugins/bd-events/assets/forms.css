@@ -25,10 +25,11 @@
 /* Hidden from people; bots fill it in. */
 .bdf-hp {
 	position: absolute !important;
-	left: -9999px !important;
 	width: 1px;
 	height: 1px;
 	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .bdf-grid {

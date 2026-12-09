@@ -5,11 +5,13 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BDC_VERSION', '1.7.2' );
+define( 'BDC_VERSION', '1.9.0' );
 
 require_once get_template_directory() . '/inc/template-tags.php';
 require_once get_template_directory() . '/inc/customizer.php';
 require_once get_template_directory() . '/inc/home-settings.php';
+require_once get_template_directory() . '/inc/content-links.php';
+require_once get_template_directory() . '/inc/seo.php';
 
 add_action(
 	'after_setup_theme',
@@ -191,6 +193,19 @@ add_action(
 				);
 			}
 		}
+	}
+);
+
+/**
+ * Resized images are saved as WebP: posters uploaded as PNG screenshots shrink by
+ * most of their weight, which matters on mobile data. Originals are kept as uploaded.
+ */
+add_filter(
+	'image_editor_output_format',
+	function ( $formats ) {
+		$formats['image/png']  = 'image/webp';
+		$formats['image/jpeg'] = 'image/webp';
+		return $formats;
 	}
 );
 

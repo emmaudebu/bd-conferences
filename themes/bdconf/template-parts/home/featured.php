@@ -37,7 +37,7 @@ $shapes = array( 'hero', 'wide', 'small', 'small' );
 				<article class="ft ft--<?php echo esc_attr( $shape ); ?>">
 					<?php if ( $thumb ) : ?>
 						<div class="ft__bg" aria-hidden="true"><?php echo wp_get_attachment_image( $thumb, 'medium', false, array( 'alt' => '', 'loading' => 'lazy' ) ); ?></div>
-						<div class="ft__poster" aria-hidden="true"><?php echo wp_get_attachment_image( $thumb, 'hero' === $shape ? 'large' : 'bdc-card', false, array( 'alt' => '', 'loading' => 'lazy' ) ); ?></div>
+						<div class="ft__poster" aria-hidden="true"><?php echo wp_get_attachment_image( $thumb, 'hero' === $shape ? 'large' : 'medium_large', false, array( 'alt' => '', 'loading' => 'lazy', 'sizes' => 'hero' === $shape ? '(max-width: 640px) 45vw, 300px' : '(max-width: 640px) 45vw, 220px' ) ); ?></div>
 					<?php endif; ?>
 
 					<?php if ( $e['start'] ) : ?>
@@ -69,7 +69,8 @@ $shapes = array( 'hero', 'wide', 'small', 'small' );
 							</div>
 						<?php endif; ?>
 						<?php if ( 'small' !== $shape ) : ?>
-							<span class="ft__cta" aria-hidden="true"><?php echo esc_html( bdc_mod( 'featured_cta' ) ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+							<?php $ft_cta = bdc_event_cta( $event_id ); ?>
+							<span class="ft__cta" aria-hidden="true"><?php echo esc_html( in_array( $ft_cta['kind'], array( 'form', 'external' ), true ) ? bdc_mod( 'featured_cta' ) : $ft_cta['label'] ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 						<?php else : ?>
 							<span class="ft__go" aria-hidden="true"><?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 						<?php endif; ?>

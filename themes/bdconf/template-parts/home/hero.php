@@ -70,7 +70,12 @@ $hero_vars = sprintf(
 							<div><strong data-unit="seconds">0</strong><span><?php esc_html_e( 'Sec', 'bdconf' ); ?></span></div>
 						</div>
 					<?php endif; ?>
-					<a class="btn btn--dark btn--block" href="<?php echo esc_url( get_permalink( $next_id ) . '#register' ); ?>"><?php echo esc_html( bdc_mod( 'hero_ticket_btn' ) ? bdc_mod( 'hero_ticket_btn' ) : __( 'View event', 'bdconf' ) ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+					<?php
+					// The chosen wording only when the event takes registrations; otherwise say what the button really does.
+					$next_cta = bdc_event_cta( $next_id );
+					$label    = in_array( $next_cta['kind'], array( 'form', 'external' ), true ) && bdc_mod( 'hero_ticket_btn' ) ? bdc_mod( 'hero_ticket_btn' ) : $next_cta['label'];
+					?>
+					<a class="btn btn--dark btn--block" href="<?php echo esc_url( $next_cta['url'] ); ?>"<?php echo $next_cta['external'] ? ' target="_blank" rel="noopener"' : ''; ?>><?php echo esc_html( $label ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
 				</div>
 			</aside>
 		<?php endif; ?>
