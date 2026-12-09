@@ -21,6 +21,8 @@ class BDE_Forms {
 		add_action( 'admin_post_bde_submit', array( __CLASS__, 'post' ) );
 		add_action( 'admin_post_nopriv_bde_submit', array( __CLASS__, 'post' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_assets' ) );
+		add_action( 'admin_post_bde_file', array( __CLASS__, 'download' ) );
+		add_action( 'admin_post_nopriv_bde_file', 'auth_redirect' );
 	}
 
 	public static function register() {
@@ -73,8 +75,32 @@ class BDE_Forms {
 			'date'       => array( 'label' => __( 'Date', 'bd-events' ), 'icon' => 'calendar' ),
 			'url'        => array( 'label' => __( 'Website', 'bd-events' ), 'icon' => 'link' ),
 			'consent'    => array( 'label' => __( 'Consent tick box', 'bd-events' ), 'icon' => 'shield' ),
+			'file'       => array( 'label' => __( 'File upload', 'bd-events' ), 'icon' => 'upload' ),
 			'heading'    => array( 'label' => __( 'Heading & text', 'bd-events' ), 'icon' => 'heading' ),
 		);
+	}
+
+	/**
+	 * What a File upload field may accept.
+	 *
+	 * @return array<string, array{label:string, hint:string, ext:string[]}>
+	 */
+	public static function file_kinds() {
+		$docs   = array( 'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt' );
+		$images = array( 'jpg', 'jpeg', 'png', 'webp', 'gif' );
+		return array(
+			'documents' => array( 'label' => __( 'Documents', 'bd-events' ), 'hint' => __( 'PDF, Word, PowerPoint or Excel', 'bd-events' ), 'ext' => $docs ),
+			'images'    => array( 'label' => __( 'Images', 'bd-events' ), 'hint' => __( 'JPG, PNG, WebP or GIF', 'bd-events' ), 'ext' => $images ),
+			'any'       => array( 'label' => __( 'Documents or images', 'bd-events' ), 'hint' => __( 'A document or an image', 'bd-events' ), 'ext' => array_merge( $docs, $images ) ),
+		);
+	}
+
+	/**
+	 * Largest file a field accepts, in bytes, never above the server's own limit.
+	 */
+	public static function file_max_bytes( array $field ) {
+		$mb = isset( $field['max_mb'] ) ? (int) $field['max_mb'] : 5;
+		return (int) min( max( 1, $mb ) * MB_IN_BYTES, wp_max_upload_size() );
 	}
 
 	/**
@@ -184,6 +210,11 @@ class BDE_Forms {
 				'width'       => isset( $field['width'] ) && 'half' === $field['width'] && ! in_array( $type, array( 'heading', 'textarea', 'consent', 'name' ), true ) ? 'half' : 'full',
 				'options'     => $options,
 			);
+			if ( 'file' === $type ) {
+				$accept                          = isset( $field['accept'] ) ? (string) $field['accept'] : 'documents';
+				$out[ count( $out ) - 1 ]['accept'] = isset( self::file_kinds()[ $accept ] ) ? $accept : 'documents';
+				$out[ count( $out ) - 1 ]['max_mb'] = max( 1, min( 20, isset( $field['max_mb'] ) ? (int) $field['max_mb'] : 5 ) );
+			}
 		}
 		return $out;
 	}
@@ -269,7 +300,7 @@ class BDE_Forms {
 		$sent  = isset( $_GET['bdf'], $_GET['bdf_id'] ) && 'sent' === $_GET['bdf'] && $uid === $_GET['bdf_id']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		ob_start();
 		?>
-		<form class="bdf bdf--<?php echo esc_attr( $args['layout'] ); ?>" id="<?php echo esc_attr( $uid ); ?>" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" novalidate data-bdf data-endpoint="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-context="<?php echo esc_attr( $args['context'] ); ?>" data-target="<?php echo (int) $args['target']; ?>">
+		<form class="bdf bdf--<?php echo esc_attr( $args['layout'] ); ?>" id="<?php echo esc_attr( $uid ); ?>" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data" novalidate data-bdf data-endpoint="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-context="<?php echo esc_attr( $args['context'] ); ?>" data-target="<?php echo (int) $args['target']; ?>">
 			<input type="hidden" name="action" value="bde_submit">
 			<input type="hidden" name="bdf_context" value="<?php echo esc_attr( $args['context'] ); ?>">
 			<input type="hidden" name="bdf_target" value="<?php echo (int) $args['target']; ?>">
@@ -378,6 +409,24 @@ class BDE_Forms {
 				}
 				echo '</div>';
 				break;
+			case 'file':
+				$kind  = isset( self::file_kinds()[ $field['accept'] ?? '' ] ) ? $field['accept'] : 'documents';
+				$exts  = self::file_kinds()[ $kind ]['ext'];
+				$max   = self::file_max_bytes( $field );
+				$hint  = self::file_kinds()[ $kind ]['hint'] . ' · ' . sprintf( /* translators: %s: size */ __( 'up to %s', 'bd-events' ), size_format( $max ) );
+				printf(
+					'<label class="bdf-file" data-bdf-file data-max="%5$d"><input type="file" id="%1$s" name="%2$s" accept="%3$s"%4$s%6$s><span class="bdf-file__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><span class="bdf-file__text"><strong data-bdf-file-name>%7$s</strong><small>%8$s</small></span><span class="bdf-file__btn" aria-hidden="true">%9$s</span></label>',
+					esc_attr( $id ),
+					esc_attr( $name ),
+					esc_attr( '.' . implode( ',.', $exts ) ),
+					$req_attr, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed string.
+					(int) $max,
+					$desc, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+					esc_html__( 'Choose a file or drag it here', 'bd-events' ),
+					esc_html( $hint ),
+					esc_html__( 'Browse', 'bd-events' )
+				);
+				break;
 			case 'consent':
 				printf(
 					'<label class="bdf-consent" for="%1$s"><input type="checkbox" id="%1$s" name="%2$s" value="1"%3$s%4$s><span>%5$s</span></label>',
@@ -418,7 +467,7 @@ class BDE_Forms {
 	 * @param array   $input  Raw submitted values keyed by field ID.
 	 * @return array{0: array, 1: array<string,string>} Clean values and errors.
 	 */
-	public static function validate( array $fields, array $input ) {
+	public static function validate( array $fields, array $input, array $files = array() ) {
 		$values = array();
 		$errors = array();
 		foreach ( $fields as $field ) {
@@ -447,6 +496,39 @@ class BDE_Forms {
 					$value = array_values( array_intersect( array_map( 'sanitize_text_field', is_array( $raw ) ? $raw : array() ), $field['options'] ) );
 					if ( $field['required'] && ! $value ) {
 						$error = __( 'Please choose at least one option.', 'bd-events' );
+					}
+					break;
+				case 'file':
+					$file = isset( $files[ $id ] ) ? $files[ $id ] : null;
+					if ( ! $file || UPLOAD_ERR_NO_FILE === (int) $file['error'] ) {
+						if ( $field['required'] ) {
+							$error = __( 'Please attach a file.', 'bd-events' );
+						}
+						break;
+					}
+					if ( UPLOAD_ERR_OK !== (int) $file['error'] ) {
+						$error = in_array( (int) $file['error'], array( UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ), true ) ? __( 'This file is too large.', 'bd-events' ) : __( 'The file could not be uploaded. Please try again.', 'bd-events' );
+						break;
+					}
+					$kind  = isset( self::file_kinds()[ $field['accept'] ?? '' ] ) ? $field['accept'] : 'documents';
+					$exts  = self::file_kinds()[ $kind ]['ext'];
+					$check = wp_check_filetype_and_ext( $file['tmp_name'], $file['name'] );
+					$ext   = strtolower( (string) ( $check['ext'] ? $check['ext'] : pathinfo( $file['name'], PATHINFO_EXTENSION ) ) );
+					if ( (int) $file['size'] > self::file_max_bytes( $field ) ) {
+						/* translators: %s: size */
+						$error = sprintf( __( 'This file is too large. The limit is %s.', 'bd-events' ), size_format( self::file_max_bytes( $field ) ) );
+					} elseif ( ! in_array( $ext, $exts, true ) || ! $check['type'] ) {
+						/* translators: %s: kinds of file, e.g. "PDF, Word, PowerPoint or Excel" */
+						$error = sprintf( __( 'Please choose a file of this type: %s.', 'bd-events' ), self::file_kinds()[ $kind ]['hint'] );
+					} else {
+						// Stored once every other check has passed; see store_files().
+						$value = array(
+							'pending' => true,
+							'tmp'     => $file['tmp_name'],
+							'name'    => sanitize_file_name( $file['name'] ),
+							'size'    => (int) $file['size'],
+							'type'    => $check['type'],
+						);
 					}
 					break;
 				case 'consent':
@@ -539,7 +621,7 @@ class BDE_Forms {
 	/* ---- Submitting -------------------------------------------------------- */
 
 	public static function ajax() {
-		$result = self::handle( wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- public form, see spam_check().
+		$result = self::handle( wp_unslash( $_POST ), self::uploaded_files() ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- public form, see spam_check().
 		wp_send_json( $result, $result['success'] ? 200 : 422 );
 	}
 
@@ -548,7 +630,7 @@ class BDE_Forms {
 	 */
 	public static function post() {
 		$post   = wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- public form, see spam_check().
-		$result = self::handle( $post );
+		$result = self::handle( $post, self::uploaded_files() );
 		$page   = isset( $post['bdf_page'] ) ? esc_url_raw( $post['bdf_page'] ) : home_url( '/' );
 		$uid    = 'bdf-' . sanitize_key( isset( $post['bdf_context'] ) ? $post['bdf_context'] : '' ) . '-' . absint( isset( $post['bdf_target'] ) ? $post['bdf_target'] : 0 );
 		if ( ! $result['success'] ) {
@@ -561,7 +643,7 @@ class BDE_Forms {
 	/**
 	 * @return array{success:bool, message:string, errors:array, contact?:array}
 	 */
-	public static function handle( array $post ) {
+	public static function handle( array $post, array $files = array() ) {
 		$fail = function ( $message, $errors = array() ) {
 			return array(
 				'success' => false,
@@ -601,7 +683,7 @@ class BDE_Forms {
 			$fields = self::form_fields( $target );
 		}
 
-		list( $values, $errors ) = self::validate( $fields, $input );
+		list( $values, $errors ) = self::validate( $fields, $input, $files );
 		if ( $errors ) {
 			return $fail( __( 'Please check the highlighted fields.', 'bd-events' ), $errors );
 		}
@@ -616,6 +698,11 @@ class BDE_Forms {
 				}
 			}
 			return $fail( __( 'This email address is already registered for this event.', 'bd-events' ), $email_field ? array( $email_field => __( 'Already registered for this event.', 'bd-events' ) ) : array() );
+		}
+
+		$values = self::store_files( $values );
+		if ( is_wp_error( $values ) ) {
+			return $fail( $values->get_error_message() );
 		}
 
 		$entry_id = self::save_entry(
@@ -638,7 +725,7 @@ class BDE_Forms {
 		} else {
 			$settings = self::form_settings( $target );
 			BDE_Contacts::upsert( $contact, 'newsletter' === $settings['type'] ? 'newsletter' : 'form', ! empty( $settings['newsletter'] ) || 'newsletter' === $settings['type'] );
-			self::notify( $target, $fields, $values, $contact );
+			self::notify( $target, $fields, $values, $contact, $entry_id );
 			do_action( 'bde_form_submitted', $target, $entry_id, $values, $contact );
 			$message = $settings['success'];
 		}
@@ -689,9 +776,97 @@ class BDE_Forms {
 	}
 
 	/**
+	 * Uploaded files keyed by field ID ($_FILES['f'] arrives split by property).
+	 *
+	 * @return array<string, array{name:string, type:string, tmp_name:string, error:int, size:int}>
+	 */
+	private static function uploaded_files() {
+		$out = array();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- validated per field in validate().
+		$f = isset( $_FILES['f'] ) && is_array( $_FILES['f']['name'] ) ? $_FILES['f'] : array();
+		foreach ( isset( $f['name'] ) ? $f['name'] : array() as $id => $name ) {
+			if ( is_string( $name ) ) {
+				$out[ sanitize_key( $id ) ] = array(
+					'name'     => $name,
+					'type'     => (string) $f['type'][ $id ],
+					'tmp_name' => (string) $f['tmp_name'][ $id ],
+					'error'    => (int) $f['error'][ $id ],
+					'size'     => (int) $f['size'][ $id ],
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Folder for form uploads: not listed, and each file sits in its own random folder.
+	 */
+	private static function files_dir() {
+		$base = trailingslashit( wp_upload_dir()['basedir'] ) . 'bd-form-files';
+		if ( ! is_dir( $base ) ) {
+			wp_mkdir_p( $base );
+			file_put_contents( $base . '/index.php', "<?php\n// Silence is golden.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			file_put_contents( $base . '/.htaccess', "Options -Indexes\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+		return $base;
+	}
+
+	/**
+	 * Move validated uploads into place and keep only what the entry needs.
+	 *
+	 * @return array|WP_Error Values with files stored.
+	 */
+	private static function store_files( array $values ) {
+		foreach ( $values as $id => $value ) {
+			if ( ! is_array( $value ) || empty( $value['pending'] ) ) {
+				continue;
+			}
+			$rel  = gmdate( 'Y/m' ) . '/' . wp_generate_password( 24, false, false );
+			$dir  = self::files_dir() . '/' . $rel;
+			$name = wp_unique_filename( wp_mkdir_p( $dir ) ? $dir : self::files_dir(), $value['name'] );
+			if ( ! is_uploaded_file( $value['tmp'] ) || ! @move_uploaded_file( $value['tmp'], $dir . '/' . $name ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
+				return new WP_Error( 'bde_upload', __( 'The file could not be saved. Please try again.', 'bd-events' ) );
+			}
+			@chmod( $dir . '/' . $name, 0644 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+			$values[ $id ] = array(
+				'file' => $rel . '/' . $name,
+				'name' => $value['name'],
+				'size' => $value['size'],
+				'type' => $value['type'],
+			);
+		}
+		return $values;
+	}
+
+	/**
+	 * Download a form upload: admins for site forms, assigned organisers for event registrations.
+	 */
+	public static function download() {
+		global $wpdb;
+		$entry_id = isset( $_GET['entry'] ) ? absint( $_GET['entry'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only, permission checked below.
+		$field    = isset( $_GET['field'] ) ? sanitize_key( wp_unslash( $_GET['field'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$t        = bde_entries_table();
+		$entry    = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE id = %d", $entry_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$allowed  = $entry && ( $entry->event_id ? bde_user_can_access_event( (int) $entry->event_id ) : current_user_can( 'edit_pages' ) );
+		$data     = $entry ? json_decode( (string) $entry->data, true ) : array();
+		$file     = isset( $data[ $field ]['file'] ) ? $data[ $field ] : null;
+		$path     = $file ? realpath( self::files_dir() . '/' . $file['file'] ) : false;
+		if ( ! $allowed || ! $path || 0 !== strpos( $path, realpath( self::files_dir() ) ) || ! is_readable( $path ) ) {
+			wp_die( esc_html__( 'This file isn’t available to you.', 'bd-events' ), '', array( 'response' => 403 ) );
+		}
+		nocache_headers();
+		header( 'Content-Type: ' . ( $file['type'] ? $file['type'] : 'application/octet-stream' ) );
+		header( 'Content-Disposition: attachment; filename="' . str_replace( '"', '', $file['name'] ) . '"' );
+		header( 'Content-Length: ' . filesize( $path ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		readfile( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		exit;
+	}
+
+	/**
 	 * Email the people listed in the form's settings, with Reply-To set to the person who wrote.
 	 */
-	private static function notify( $form_id, array $fields, array $values, array $contact ) {
+	private static function notify( $form_id, array $fields, array $values, array $contact, $entry_id = 0 ) {
 		$settings = self::form_settings( $form_id );
 		$to       = array_filter( array_map( 'trim', explode( ',', (string) $settings['notify'] ) ), 'is_email' );
 		if ( ! $to ) {
@@ -700,7 +875,10 @@ class BDE_Forms {
 		$rows = '';
 		foreach ( bde_field_labels( $fields ) as $id => $label ) {
 			if ( isset( $values[ $id ] ) ) {
-				$rows .= '<tr><td style="padding:10px 14px;border-bottom:1px solid #eee;color:#646a77;font-size:13px;width:34%;vertical-align:top">' . esc_html( $label ) . '</td><td style="padding:10px 14px;border-bottom:1px solid #eee;font-size:15px;color:#0b0d12">' . nl2br( esc_html( bde_format_value( $values[ $id ] ) ) ) . '</td></tr>';
+				$cell = is_array( $values[ $id ] ) && isset( $values[ $id ]['file'] )
+					? '<a href="' . esc_url( bde_file_url( $entry_id, $id ) ) . '" style="color:#c8102e;font-weight:bold">' . esc_html( $values[ $id ]['name'] ) . '</a> <span style="color:#646a77">(' . esc_html( size_format( $values[ $id ]['size'] ) ) . ')</span>'
+					: nl2br( esc_html( bde_format_value( $values[ $id ] ) ) );
+				$rows .= '<tr><td style="padding:10px 14px;border-bottom:1px solid #eee;color:#646a77;font-size:13px;width:34%;vertical-align:top">' . esc_html( $label ) . '</td><td style="padding:10px 14px;border-bottom:1px solid #eee;font-size:15px;color:#0b0d12">' . $cell . '</td></tr>';
 			}
 		}
 		$title   = get_the_title( $form_id );

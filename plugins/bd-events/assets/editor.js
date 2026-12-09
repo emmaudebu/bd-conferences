@@ -119,7 +119,7 @@
 	$( '[data-bde-org-search]' ).on( 'input', function () {
 		var term = $.trim( this.value ).toLowerCase();
 		$( '.bde-orgs__list li' ).each( function () {
-			this.hidden = term !== '' && $( this ).text().toLowerCase().indexOf( term ) === -1;
+			this.hidden = term !== '' && ( $( this ).attr( 'data-search' ) || $( this ).text().toLowerCase() ).indexOf( term ) === -1;
 		} );
 	} );
 

@@ -52,6 +52,58 @@
 			}
 		}
 
+		// File fields: show what was picked and catch files that are too big before sending.
+		function fileError( zone, message ) {
+			var field = zone.closest( '.bdf-field' );
+			var p = field && field.querySelector( '[data-bdf-error-for]' );
+			field.classList.toggle( 'has-error', !! message );
+			if ( p ) {
+				p.textContent = message;
+				p.hidden = ! message;
+			}
+		}
+
+		function showFile( zone ) {
+			var input = zone.querySelector( 'input[type=file]' );
+			var name = zone.querySelector( '[data-bdf-file-name]' );
+			var file = input.files && input.files[ 0 ];
+			var max = +zone.getAttribute( 'data-max' ) || 0;
+			name.textContent = file ? file.name : name.getAttribute( 'data-empty' );
+			zone.classList.toggle( 'has-file', !! file );
+			if ( file && max && file.size > max ) {
+				input.value = '';
+				name.textContent = name.getAttribute( 'data-empty' );
+				zone.classList.remove( 'has-file' );
+				fileError( zone, 'This file is too large. The limit is ' + Math.round( max / 1048576 ) + ' MB.' );
+			} else {
+				fileError( zone, '' );
+			}
+		}
+
+		form.querySelectorAll( '[data-bdf-file]' ).forEach( function ( zone ) {
+			var name = zone.querySelector( '[data-bdf-file-name]' );
+			name.setAttribute( 'data-empty', name.textContent );
+			zone.querySelector( 'input' ).addEventListener( 'change', function () {
+				showFile( zone );
+			} );
+			[ 'dragenter', 'dragover' ].forEach( function ( type ) {
+				zone.addEventListener( type, function () {
+					zone.classList.add( 'is-over' );
+				} );
+			} );
+			[ 'dragleave', 'drop' ].forEach( function ( type ) {
+				zone.addEventListener( type, function () {
+					zone.classList.remove( 'is-over' );
+				} );
+			} );
+		} );
+
+		form.addEventListener( 'reset', function () {
+			setTimeout( function () {
+				form.querySelectorAll( '[data-bdf-file]' ).forEach( showFile );
+			} );
+		} );
+
 		// Fix a field as soon as it's corrected.
 		form.addEventListener( 'input', function ( event ) {
 			var field = event.target.closest( '.bdf-field.has-error' );

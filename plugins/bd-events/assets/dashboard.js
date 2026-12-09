@@ -135,7 +135,9 @@
 				show = false;
 			}
 			fieldFilters.forEach( function ( select ) {
-				if ( show && select.value !== '' && cellValue( row, parseInt( select.getAttribute( 'data-bde-filter' ), 10 ) ) !== select.value ) {
+				var attr = select.getAttribute( 'data-bde-filter-attr' );
+				var value = attr ? row.getAttribute( attr ) : cellValue( row, parseInt( select.getAttribute( 'data-bde-filter' ), 10 ) );
+				if ( show && select.value !== '' && value !== select.value ) {
 					show = false;
 				}
 			} );

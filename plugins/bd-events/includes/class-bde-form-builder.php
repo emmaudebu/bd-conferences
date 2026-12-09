@@ -51,6 +51,11 @@ class BDE_Form_Builder {
 				'types'   => $types,
 				'presets' => BDE_Forms::presets(),
 				'sources' => $sources,
+				'files'   => array(
+					'kinds'    => wp_list_pluck( BDE_Forms::file_kinds(), 'label' ),
+					'hints'    => wp_list_pluck( BDE_Forms::file_kinds(), 'hint' ),
+					'serverMb' => max( 1, (int) floor( wp_max_upload_size() / MB_IN_BYTES ) ),
+				),
 				'i18n'    => array(
 					'replace'     => __( 'Replace the current fields with this set?', 'bd-events' ),
 					'remove'      => __( 'Remove this field? Answers already collected stay in the entries.', 'bd-events' ),
@@ -77,6 +82,12 @@ class BDE_Form_Builder {
 					'edit'        => __( 'Edit field', 'bd-events' ),
 					'noEmail'     => __( 'Add an Email field so registrants get their confirmation and can be emailed later.', 'bd-events' ),
 					'option'      => __( 'Option', 'bd-events' ),
+					'accept'      => __( 'Accepted files', 'bd-events' ),
+					'maxMb'       => __( 'Largest file (MB)', 'bd-events' ),
+					/* translators: %s: size in MB */
+					'serverMax'   => __( 'Your server accepts up to %s MB.', 'bd-events' ),
+					'dropHere'    => __( 'Choose a file or drag it here', 'bd-events' ),
+					'browse'      => __( 'Browse', 'bd-events' ),
 				),
 			)
 		);
@@ -381,7 +392,7 @@ class BDE_Form_Builder {
 							<tr>
 								<th class="check-column"><input type="checkbox" name="ids[]" value="<?php echo (int) $row['_id']; ?>"></th>
 								<?php foreach ( array_keys( $cols ) as $key ) : ?>
-									<td><?php echo esc_html( wp_trim_words( isset( $row[ $key ] ) ? $row[ $key ] : '', 14 ) ); ?></td>
+									<td><?php echo bde_entry_cell( $row, $key, 14 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in bde_entry_cell(). ?></td>
 								<?php endforeach; ?>
 								<td><?php echo esc_html( mysql2date( 'j M Y, g:i a', $row['_registered'] ) ); ?></td>
 								<td>
@@ -390,7 +401,7 @@ class BDE_Form_Builder {
 										<dl>
 											<?php foreach ( $data['columns'] as $key => $label ) : ?>
 												<?php if ( isset( $row[ $key ] ) && '' !== $row[ $key ] ) : ?>
-													<dt><?php echo esc_html( $label ); ?></dt><dd><?php echo nl2br( esc_html( $row[ $key ] ) ); ?></dd>
+													<dt><?php echo esc_html( $label ); ?></dt><dd><?php echo bde_entry_cell( $row, $key ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in bde_entry_cell(). ?></dd>
 												<?php endif; ?>
 											<?php endforeach; ?>
 										</dl>

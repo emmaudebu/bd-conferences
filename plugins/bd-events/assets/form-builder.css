@@ -442,6 +442,40 @@
 	color: var(--b-muted);
 }
 
+.bdfb-pv--file {
+	height: auto;
+	padding: 10px 12px;
+	border-style: dashed;
+	color: var(--b-ink);
+}
+
+.bdfb-pv--file > svg {
+	flex: none;
+	width: 30px;
+	height: 30px;
+	padding: 7px;
+	border-radius: 9px;
+	background: rgba(200, 16, 46, 0.09);
+	color: #c8102e;
+}
+
+.bdfb-pv--file i small {
+	display: block;
+	overflow: hidden;
+	color: var(--b-muted);
+	font-size: 11.5px;
+	text-overflow: ellipsis;
+}
+
+.bdfb-pv--file b {
+	flex: none;
+	padding: 4px 10px;
+	border: 1.5px solid var(--b-line);
+	border-radius: 7px;
+	background: #fff;
+	font-size: 12px;
+}
+
 /* Editing a field */
 
 .bdfb-card__body {
@@ -479,6 +513,7 @@
 }
 
 .bdfb .bdfb-field input,
+.bdfb .bdfb-field select,
 .bdfb .bdfb-field textarea {
 	width: 100%;
 	min-height: 40px;
@@ -494,6 +529,7 @@
 }
 
 .bdfb .bdfb-field input:focus,
+.bdfb .bdfb-field select:focus,
 .bdfb .bdfb-field textarea:focus {
 	border-color: var(--b-ink);
 	background: #fff;
@@ -807,4 +843,20 @@ body.post-type-bd_form #poststuff .bdfs-card__head h2,
 .bde-entries__actions .page-numbers.current {
 	background: #0b0d12;
 	color: #fff;
+}
+
+.bdfb .bdfb-field select {
+	max-width: none;
+	height: 40px;
+	padding: 0 32px 0 12px;
+	line-height: 1.2;
+}
+
+.bdfb-note {
+	color: var(--b-muted);
+	font-size: 12px;
+}
+
+.bde-file-link {
+	font-weight: 600;
 }

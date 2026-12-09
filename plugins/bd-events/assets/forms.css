@@ -101,6 +101,109 @@
 	appearance: none;
 }
 
+/* File upload: the whole box is the file input, so clicking and dropping both work. */
+.bdf-file {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-height: 76px;
+	padding: 14px 16px;
+	border: 1.5px dashed #d3c9b6;
+	border-radius: 14px;
+	background: var(--f-soft);
+	cursor: pointer;
+	transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.bdf-file input {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.bdf-file:hover,
+.bdf-file.is-over {
+	border-color: var(--f-accent);
+	background: #fff6f6;
+}
+
+.bdf-file:focus-within {
+	border-color: var(--f-ink);
+	box-shadow: 0 0 0 4px rgba(200, 16, 46, 0.12);
+}
+
+.bdf-file__icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 46px;
+	height: 46px;
+	border-radius: 12px;
+	background: rgba(200, 16, 46, 0.09);
+	color: var(--f-accent);
+	transition: transform 0.25s;
+}
+
+.bdf-file.is-over .bdf-file__icon {
+	transform: translateY(-3px);
+}
+
+.bdf-file__text {
+	display: grid;
+	flex: 1;
+	gap: 2px;
+	min-width: 0;
+}
+
+.bdf-file__text strong {
+	overflow: hidden;
+	font-size: 15px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bdf-file__text small {
+	color: var(--f-muted);
+	font-size: 12.5px;
+}
+
+.bdf-file__btn {
+	flex: none;
+	padding: 8px 14px;
+	border: 1.5px solid var(--f-line);
+	border-radius: 10px;
+	background: #fff;
+	font-size: 13.5px;
+	font-weight: 600;
+}
+
+.bdf-file.has-file {
+	border-style: solid;
+	border-color: #1f8a4c;
+	background: #f2faf5;
+}
+
+.bdf-file.has-file .bdf-file__icon {
+	background: rgba(31, 138, 76, 0.12);
+	color: #1f8a4c;
+}
+
+.bdf-field.has-error .bdf-file {
+	border-color: var(--f-accent);
+}
+
+@media (max-width: 420px) {
+	.bdf-file__btn {
+		display: none;
+	}
+}
+
 textarea.bdf-input {
 	min-height: 130px;
 	resize: vertical;

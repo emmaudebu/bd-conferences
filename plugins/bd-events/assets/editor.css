@@ -908,15 +908,18 @@ body.bde-editor-screen #poststuff .bde-card__title {
 
 .bde-orgs__list {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 6px;
 	max-height: 320px;
 	margin: 0 0 14px;
 	padding: 0;
-	overflow: auto;
+	overflow-x: hidden;
+	overflow-y: auto;
 	list-style: none;
 }
 
 .bde-orgs__list li {
+	min-width: 0;
 	margin: 0;
 }
 
@@ -974,7 +977,10 @@ body.bde-editor-screen #poststuff .bde-card__title {
 
 .bde-orgs__who strong {
 	display: block;
+	overflow: hidden;
 	font-size: 14px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .bde-orgs__who small {

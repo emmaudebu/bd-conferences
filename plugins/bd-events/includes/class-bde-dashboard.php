@@ -4,6 +4,7 @@
  *
  * Overview: welcome, next event, key numbers, their events and latest registrations.
  * Event view: registrants (search, sort, export), email composer and sent emails.
+ * All registrants: everyone across the user's events, filterable by event.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -33,13 +34,16 @@ class BDE_Dashboard {
 		$user     = wp_get_current_user();
 		$events   = bde_get_user_events();
 		$event_id = isset( $_GET['event'] ) ? absint( $_GET['event'] ) : 0;
+		$view     = isset( $_GET['view'] ) ? sanitize_key( $_GET['view'] ) : '';
 
 		ob_start();
 		echo '<div class="bdo">';
-		self::sidebar( $user, $events, $event_id );
+		self::sidebar( $user, $events, $event_id ? $event_id : $view );
 		echo '<main class="bdo-main">';
 		self::notice();
-		if ( $event_id && bde_user_can_access_event( $event_id ) ) {
+		if ( ! $event_id && 'registrants' === $view ) {
+			self::all_view( $events );
+		} elseif ( $event_id && bde_user_can_access_event( $event_id ) ) {
 			self::event_view( $event_id );
 		} elseif ( $event_id ) {
 			self::empty_state( __( 'You’re not assigned to this event', 'bd-events' ), __( 'Ask the events team to add you as an organiser if you need access.', 'bd-events' ), bde_dashboard_url(), __( 'Back to overview', 'bd-events' ) );
@@ -90,6 +94,7 @@ class BDE_Dashboard {
 		$paths = array(
 			'grid'     => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
 			'calendar' => '<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+			'user'     => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 			'users'    => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6 6 0 0 0-4-5.6"/>',
 			'mail'     => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
 			'trend'    => '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
@@ -177,6 +182,7 @@ class BDE_Dashboard {
 
 			<nav class="bdo-nav" aria-label="<?php esc_attr_e( 'Dashboard', 'bd-events' ); ?>">
 				<a class="bdo-nav__link<?php echo $current ? '' : ' is-active'; ?>" href="<?php echo esc_url( bde_dashboard_url() ); ?>"><?php echo self::icon( 'grid' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'Overview', 'bd-events' ); ?></a>
+				<a class="bdo-nav__link<?php echo 'registrants' === $current ? ' is-active' : ''; ?>" href="<?php echo esc_url( bde_dashboard_url( array( 'view' => 'registrants' ) ) ); ?>"><?php echo self::icon( 'users' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'All registrants', 'bd-events' ); ?><span class="bdo-nav__count"><?php echo esc_html( number_format_i18n( $total ) ); ?></span></a>
 				<?php if ( $events ) : ?>
 					<p class="bdo-nav__label"><?php $admin ? esc_html_e( 'All events', 'bd-events' ) : esc_html_e( 'My events', 'bd-events' ); ?></p>
 					<div class="bdo-nav__events">
@@ -305,7 +311,12 @@ class BDE_Dashboard {
 			</section>
 
 			<section class="bdo-panel">
-				<header class="bdo-panel__head"><h2><?php esc_html_e( 'Latest registrations', 'bd-events' ); ?></h2></header>
+				<header class="bdo-panel__head">
+					<h2><?php esc_html_e( 'Latest registrations', 'bd-events' ); ?></h2>
+					<?php if ( $recent ) : ?>
+						<a class="bdo-linkbtn" href="<?php echo esc_url( bde_dashboard_url( array( 'view' => 'registrants' ) ) ); ?>"><?php esc_html_e( 'View all', 'bd-events' ); ?></a>
+					<?php endif; ?>
+				</header>
 				<?php if ( $recent ) : ?>
 					<ul class="bdo-feed">
 						<?php foreach ( $recent as $item ) : ?>
@@ -445,6 +456,64 @@ class BDE_Dashboard {
 		<?php
 	}
 
+	/* ---- All registrants ----------------------------------------------- */
+
+	private static function all_view( $events ) {
+		$ids    = array_map( 'intval', wp_list_pluck( $events, 'ID' ) );
+		$data   = bde_all_registrants( $ids );
+		$rows   = $data['rows'];
+		$people = count( array_unique( array_filter( array_map( 'strtolower', wp_list_pluck( $rows, '_email' ) ) ) ) );
+		$with   = count( array_unique( wp_list_pluck( $rows, '_event' ) ) );
+		$week   = bde_count_registrations_since( time() - 7 * DAY_IN_SECONDS, $ids );
+		?>
+		<a class="bdo-back" href="<?php echo esc_url( bde_dashboard_url() ); ?>"><?php echo self::icon( 'back' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'Overview', 'bd-events' ); ?></a>
+
+		<section class="bdo-event-head bdo-event-head--all">
+			<span class="bdo-event-head__mark" aria-hidden="true"><?php echo self::icon( 'users' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+			<div class="bdo-event-head__body">
+				<h1 class="bdo-event-head__title"><?php esc_html_e( 'All registrants', 'bd-events' ); ?></h1>
+				<p class="bdo-event-head__meta">
+					<span>
+						<?php
+						echo esc_html(
+							bde_is_event_admin()
+								? __( 'Everyone who has registered for any event. Filter by event, status or date, then export or email them.', 'bd-events' )
+								: __( 'Everyone who has registered for your events. Filter by event, status or date, then export or email them.', 'bd-events' )
+						);
+						?>
+					</span>
+				</p>
+			</div>
+		</section>
+
+		<section class="bdo-kpis">
+			<?php
+			self::kpi( 'users', __( 'Registrations', 'bd-events' ), number_format_i18n( count( $rows ) ), false, __( 'Across all events', 'bd-events' ) );
+			self::kpi( 'user', __( 'People', 'bd-events' ), number_format_i18n( $people ), false, __( 'Unique emails', 'bd-events' ) );
+			self::kpi( 'trend', __( 'Last 7 days', 'bd-events' ), number_format_i18n( $week ), true, __( 'New sign-ups', 'bd-events' ) );
+			self::kpi( 'calendar', __( 'Events', 'bd-events' ), number_format_i18n( $with ), false, __( 'With sign-ups', 'bd-events' ) );
+			?>
+		</section>
+
+		<div class="bdo-tabs" role="tablist" data-bdo-tabs-nav>
+			<button type="button" role="tab" class="is-active" aria-selected="true" data-bdo-view="registrants"><?php echo self::icon( 'users' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'Registrants', 'bd-events' ); ?> <span><?php echo count( $rows ); ?></span></button>
+			<button type="button" role="tab" aria-selected="false" data-bdo-view="email"><?php echo self::icon( 'send' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'Email selected', 'bd-events' ); ?></button>
+		</div>
+
+		<section class="bdo-panel" data-bdo-section="registrants">
+			<?php if ( ! $rows ) : ?>
+				<?php self::empty_state( __( 'No one has registered yet', 'bd-events' ), __( 'Sign-ups for every event will appear here.', 'bd-events' ) ); ?>
+			<?php else : ?>
+				<?php self::registrants( 0, $data['columns'], $rows ); ?>
+			<?php endif; ?>
+		</section>
+
+		<section class="bdo-panel" id="bde-email" data-bdo-section="email" hidden>
+			<?php self::email_panel( 0, 0 ); ?>
+		</section>
+		<?php
+	}
+
 	/**
 	 * Columns worth a dropdown filter: a handful of repeated answers (ticket type, sector, city…).
 	 *
@@ -480,7 +549,13 @@ class BDE_Dashboard {
 
 	private static function registrants( $event_id, $cols, $rows ) {
 		$keys     = array_keys( $cols );
-		$filters  = self::filter_columns( $cols, $rows );
+		$filters  = $event_id ? self::filter_columns( $cols, $rows ) : array();
+		// All registrants: filter by event and by whether it has happened.
+		$event_options = array();
+		foreach ( $event_id ? array() : $rows as $row ) {
+			$event_options[ $row['_event'] ] = $row['event'] . ( $row['_event_date'] ? ' · ' . $row['_event_date'] : '' );
+		}
+		natcasesort( $event_options );
 		$name_col = 0;
 		foreach ( $keys as $i => $key ) {
 			if ( preg_match( '/name/i', $cols[ $key ] . ' ' . $key ) ) {
@@ -527,6 +602,25 @@ class BDE_Dashboard {
 						<input type="date" data-bde-to aria-label="<?php esc_attr_e( 'To', 'bd-events' ); ?>">
 					</span>
 				</div>
+				<?php if ( $event_options ) : ?>
+					<label class="bdo-select bdo-select--filter bdo-select--event">
+						<span><?php esc_html_e( 'Event', 'bd-events' ); ?></span>
+						<select data-bde-filter data-bde-filter-attr="data-event">
+							<option value=""><?php esc_html_e( 'All events', 'bd-events' ); ?></option>
+							<?php foreach ( $event_options as $value => $label ) : ?>
+								<option value="<?php echo (int) $value; ?>"><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</label>
+					<label class="bdo-select bdo-select--filter">
+						<span><?php esc_html_e( 'Status', 'bd-events' ); ?></span>
+						<select data-bde-filter data-bde-filter-attr="data-state">
+							<option value=""><?php esc_html_e( 'All', 'bd-events' ); ?></option>
+							<option value="open"><?php esc_html_e( 'Upcoming', 'bd-events' ); ?></option>
+							<option value="closed"><?php esc_html_e( 'Ended', 'bd-events' ); ?></option>
+						</select>
+					</label>
+				<?php endif; ?>
 				<?php foreach ( $filters as $key => $values ) : ?>
 					<label class="bdo-select bdo-select--filter">
 						<span><?php echo esc_html( $cols[ $key ] ); ?></span>
@@ -569,11 +663,15 @@ class BDE_Dashboard {
 						$contact = array( 'email' => $row['_email'] );
 						$label   = isset( $row[ $keys[ $name_col ] ] ) ? $row[ $keys[ $name_col ] ] : '';
 						?>
-						<tr data-id="<?php echo (int) $row['_id']; ?>" data-date="<?php echo esc_attr( $row['_registered'] ); ?>" data-email="<?php echo esc_attr( isset( $contact['email'] ) ? $contact['email'] : '' ); ?>" data-label="<?php echo esc_attr( $label ); ?>">
+						<tr data-id="<?php echo (int) $row['_id']; ?>"<?php echo $event_id ? '' : ' data-event="' . (int) $row['_event'] . '" data-state="' . esc_attr( $row['_state'] ) . '"'; ?> data-date="<?php echo esc_attr( $row['_registered'] ); ?>" data-email="<?php echo esc_attr( isset( $contact['email'] ) ? $contact['email'] : '' ); ?>" data-label="<?php echo esc_attr( $label ); ?>">
 							<td class="bdo-table__check"><input type="checkbox" data-bde-check aria-label="<?php esc_attr_e( 'Select', 'bd-events' ); ?>"></td>
 							<td class="bdo-table__num"><?php echo (int) ( count( $rows ) - $i ); ?></td>
 							<?php foreach ( $keys as $key ) : ?>
-								<td><?php echo esc_html( isset( $row[ $key ] ) ? $row[ $key ] : '' ); ?></td>
+								<?php if ( ! $event_id && 'event' === $key ) : ?>
+									<td class="bdo-table__event"><a href="<?php echo esc_url( bde_dashboard_url( array( 'event' => $row['_event'] ) ) ); ?>"><?php echo esc_html( $row['event'] ); ?></a><?php echo $row['_event_date'] ? '<small>' . esc_html( $row['_event_date'] ) . '</small>' : ''; ?></td>
+								<?php else : ?>
+									<td><?php echo bde_entry_cell( $row, $key ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in bde_entry_cell(). ?></td>
+								<?php endif; ?>
 							<?php endforeach; ?>
 							<td data-value="<?php echo esc_attr( $row['_registered'] ); ?>"><?php echo esc_html( mysql2date( 'j M Y, g:i a', $row['_registered'] ) ); ?></td>
 						</tr>
@@ -587,10 +685,10 @@ class BDE_Dashboard {
 		</div>
 
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-bde-export-form hidden>
-			<input type="hidden" name="action" value="bde_export">
+			<input type="hidden" name="action" value="<?php echo $event_id ? 'bde_export' : 'bde_export_all'; ?>">
 			<input type="hidden" name="event" value="<?php echo (int) $event_id; ?>">
 			<input type="hidden" name="ids" value="">
-			<?php wp_nonce_field( 'bde_export_' . $event_id, '_wpnonce', false ); ?>
+			<?php wp_nonce_field( $event_id ? 'bde_export_' . $event_id : 'bde_export_all', '_wpnonce', false ); ?>
 		</form>
 		<?php
 	}
@@ -607,7 +705,8 @@ class BDE_Dashboard {
 				<div class="bdo-compose__to">
 					<span class="bdo-compose__tolabel"><?php esc_html_e( 'To', 'bd-events' ); ?></span>
 					<div class="bdo-seg bdo-seg--sm" role="radiogroup" aria-label="<?php esc_attr_e( 'Recipients', 'bd-events' ); ?>" data-bde-audience>
-						<label class="is-active"><input type="radio" name="audience" value="all" checked>
+						<?php // All registrants sends only to a selection; "everyone" is per event. ?>
+						<label class="is-active"<?php echo $event_id ? '' : ' hidden'; ?>><input type="radio" name="audience" value="all" checked>
 							<?php
 							echo esc_html(
 								$count
@@ -624,8 +723,14 @@ class BDE_Dashboard {
 					<ul data-bde-recipient-chips></ul>
 					<button type="button" class="bdo-linkbtn" data-bde-change-selection><?php esc_html_e( 'Change selection', 'bd-events' ); ?></button>
 				</div>
-				<p class="bdo-compose__hint" data-bde-select-hint><?php esc_html_e( 'To email only some people, tick them in the Registrants list and choose “Email selected”.', 'bd-events' ); ?></p>
-				<?php if ( ! $count ) : ?>
+				<p class="bdo-compose__hint" data-bde-select-hint>
+					<?php
+					$event_id
+						? esc_html_e( 'To email only some people, tick them in the Registrants list and choose “Email selected”.', 'bd-events' )
+						: esc_html_e( 'Tick people in the Registrants list first. Filter the list and tick the box at the top to select everyone shown.', 'bd-events' );
+					?>
+				</p>
+				<?php if ( ! $count && $event_id ) : ?>
 					<p class="bdo-compose__note"><?php esc_html_e( 'Nobody has registered yet, so sending to everyone is locked. You can still write your email and send yourself a test.', 'bd-events' ); ?></p>
 				<?php endif; ?>
 				<label class="bdo-field">
@@ -678,7 +783,12 @@ class BDE_Dashboard {
 					<li><?php esc_html_e( 'An unsubscribe link is added automatically.', 'bd-events' ); ?></li>
 					<li><?php esc_html_e( 'People who unsubscribed earlier won’t receive it.', 'bd-events' ); ?></li>
 					<li><?php esc_html_e( 'Send yourself a test first: it uses the same design and footer as the real email.', 'bd-events' ); ?></li>
-					<li><?php esc_html_e( 'Emails go out in the background within minutes; progress shows under Sent emails.', 'bd-events' ); ?></li>
+					<?php if ( $event_id ) : ?>
+						<li><?php esc_html_e( 'Emails go out in the background within minutes; progress shows under Sent emails.', 'bd-events' ); ?></li>
+					<?php else : ?>
+						<li><?php esc_html_e( 'Each person gets the email for the event they registered for, so the event’s date, venue and link fill in correctly. Someone selected twice gets it once.', 'bd-events' ); ?></li>
+						<li><?php esc_html_e( 'Emails go out in the background within minutes; progress shows under each event’s Sent emails.', 'bd-events' ); ?></li>
+					<?php endif; ?>
 				</ul>
 			</aside>
 		</div>

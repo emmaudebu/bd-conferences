@@ -445,12 +445,17 @@ class BDE_Editor {
 					<input type="search" class="bde-orgs__search" placeholder="<?php esc_attr_e( 'Search organisers…', 'bd-events' ); ?>" data-bde-org-search aria-label="<?php esc_attr_e( 'Search organisers', 'bd-events' ); ?>">
 				<?php endif; ?>
 				<ul class="bde-orgs__list">
-					<?php foreach ( $users as $user ) : ?>
-						<li>
-							<label>
+					<?php
+					foreach ( $users as $user ) :
+						// A name, never an email: emails are long and stretch the sidebar.
+						$name = is_email( $user->display_name ) ? trim( $user->first_name . ' ' . $user->last_name ) : $user->display_name;
+						$name = '' !== $name ? $name : $user->user_login;
+						?>
+						<li data-search="<?php echo esc_attr( strtolower( $name . ' ' . $user->user_login . ' ' . $user->user_email ) ); ?>">
+							<label title="<?php echo esc_attr( $user->user_email ); ?>">
 								<input type="checkbox" name="bde_organisers[]" value="<?php echo (int) $user->ID; ?>" <?php checked( in_array( (int) $user->ID, $assigned, true ) ); ?>>
-								<span class="bde-avatar" aria-hidden="true"><?php echo esc_html( mb_strtoupper( mb_substr( $user->display_name, 0, 1 ) ) ); ?></span>
-								<span class="bde-orgs__who"><strong><?php echo esc_html( $user->display_name ); ?></strong><small><?php echo esc_html( $user->user_email ); ?></small></span>
+								<span class="bde-avatar" aria-hidden="true"><?php echo esc_html( mb_strtoupper( mb_substr( $name, 0, 1 ) ) ); ?></span>
+								<span class="bde-orgs__who"><strong><?php echo esc_html( $name ); ?></strong><small>@<?php echo esc_html( $user->user_login ); ?></small></span>
 								<span class="bde-orgs__tick" aria-hidden="true"></span>
 							</label>
 						</li>

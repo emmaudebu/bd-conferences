@@ -18,6 +18,7 @@
 		link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
 		shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
 		heading: '<path d="M6 4v16M18 4v16M6 12h12"/>',
+		upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
 		drag: '<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',
 		up: '<path d="M6 15l6-6 6 6"/>',
 		down: '<path d="M6 9l6 6 6-6"/>',
@@ -144,6 +145,8 @@
 					return '<span class="bdfb-pv bdfb-pv--consent"><b></b>' + esc( f.label ) + '</span>';
 				case 'heading':
 					return f.help ? '<span class="bdfb-pv bdfb-pv--text">' + esc( f.help ) + '</span>' : '';
+				case 'file':
+					return '<span class="bdfb-pv bdfb-pv--file">' + icon( 'upload' ) + '<i>' + esc( t.dropHere ) + '<small>' + esc( data.files.hints[ f.accept || 'documents' ] ) + ' · ' + ( f.max_mb || 5 ) + ' MB</small></i><b>' + esc( t.browse ) + '</b></span>';
 				default:
 					return '<span class="bdfb-pv"><i>' + ph + '</i></span>';
 			}
@@ -194,7 +197,7 @@
 			var label = el( 'input', { type: 'text', value: f.label || '', 'data-key': 'label' } );
 			grid.appendChild( field( f.type === 'heading' ? t.heading : ( f.type === 'consent' ? t.consentText : t.label ), label ) );
 
-			if ( [ 'radio', 'checkboxes', 'consent', 'heading', 'name' ].indexOf( f.type ) === -1 ) {
+			if ( [ 'radio', 'checkboxes', 'consent', 'heading', 'name', 'file' ].indexOf( f.type ) === -1 ) {
 				grid.appendChild( field( t.placeholder, el( 'input', { type: 'text', value: f.placeholder || '', 'data-key': 'placeholder' } ) ) );
 			}
 			var help = el( 'textarea', { rows: '2', 'data-key': 'help' } );
@@ -203,6 +206,21 @@
 				var helpField = field( f.type === 'heading' ? t.helpHeading : t.help, help );
 				helpField.classList.add( 'is-wide' );
 				grid.appendChild( helpField );
+			}
+			if ( f.type === 'file' ) {
+				var accept = el( 'select', { 'data-key': 'accept' } );
+				Object.keys( data.files.kinds ).forEach( function ( k ) {
+					var o = el( 'option', { value: k }, esc( data.files.kinds[ k ] ) );
+					o.selected = ( f.accept || 'documents' ) === k;
+					accept.appendChild( o );
+				} );
+				grid.appendChild( field( t.accept, accept ) );
+				var maxMb = el( 'input', { type: 'number', min: '1', max: String( Math.min( 20, data.files.serverMb ) ), step: '1', value: String( f.max_mb || Math.min( 5, data.files.serverMb ) ), 'data-key': 'max_mb' } );
+				var maxField = field( t.maxMb, maxMb );
+				if ( data.files.serverMb < 20 ) {
+					maxField.appendChild( el( 'small', { class: 'bdfb-note' }, esc( t.serverMax.replace( '%s', data.files.serverMb ) ) ) );
+				}
+				grid.appendChild( maxField );
 			}
 			if ( hasOptions( f ) ) {
 				var options = el( 'textarea', { rows: '5', 'data-key': 'options', class: 'bdfb-options' } );
@@ -243,6 +261,8 @@
 					f.options = event.target.value.split( '\n' ).map( function ( o ) {
 						return o.trim();
 					} ).filter( Boolean );
+				} else if ( key === 'max_mb' ) {
+					f.max_mb = Math.max( 1, Math.min( 20, parseInt( event.target.value, 10 ) || 5 ) );
 				} else {
 					f[ key ] = event.target.value;
 				}
@@ -295,6 +315,10 @@
 				options: info.hasOptions ? [ t.option + ' 1', t.option + ' 2', t.option + ' 3' ] : [],
 				fresh: true
 			};
+			if ( type === 'file' ) {
+				f.accept = 'documents';
+				f.max_mb = Math.min( 5, data.files.serverMb );
+			}
 			fields.push( f );
 			openIndex = fields.length - 1;
 			render();

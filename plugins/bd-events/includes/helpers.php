@@ -413,9 +413,26 @@ function bde_field_labels( array $fields ) {
 	return $labels;
 }
 
+/**
+ * Link to download a file uploaded with a form entry (permission checked on download).
+ */
+function bde_file_url( $entry_id, $field_id ) {
+	return add_query_arg(
+		array(
+			'action' => 'bde_file',
+			'entry'  => (int) $entry_id,
+			'field'  => $field_id,
+		),
+		admin_url( 'admin-post.php' )
+	);
+}
+
 function bde_format_value( $value ) {
 	if ( ! is_array( $value ) ) {
 		return (string) $value;
+	}
+	if ( isset( $value['file'] ) ) {
+		return isset( $value['name'] ) ? (string) $value['name'] : basename( $value['file'] );
 	}
 	if ( isset( $value['first'] ) || isset( $value['last'] ) ) {
 		return trim( ( isset( $value['first'] ) ? $value['first'] : '' ) . ' ' . ( isset( $value['last'] ) ? $value['last'] : '' ) );
@@ -452,12 +469,121 @@ function bde_entries_table_data( array $entries, array $fields ) {
 				$columns[ $key ] = ucwords( str_replace( array( '_', '-' ), ' ', (string) $key ) );
 			}
 			$row[ $key ] = bde_format_value( $value );
+			if ( is_array( $value ) && isset( $value['file'] ) ) {
+				$row['_files'][ $key ] = bde_file_url( $entry->id, $key );
+			}
 		}
 		$row['_id']         = (int) $entry->id;
 		$row['_email']      = (string) $entry->email;
 		$row['_name']       = trim( $entry->first_name . ' ' . $entry->last_name );
 		$row['_registered'] = get_date_from_gmt( $entry->created_at, 'Y-m-d H:i' );
 		$rows[]             = $row;
+	}
+	return array(
+		'columns' => $columns,
+		'rows'    => $rows,
+	);
+}
+
+/**
+ * One cell of bde_entries_table_data() as HTML: a download link for uploads, text otherwise.
+ *
+ * @param int $words Shorten text to this many words (0 keeps it whole).
+ */
+function bde_entry_cell( array $row, $key, $words = 0 ) {
+	$text = isset( $row[ $key ] ) ? (string) $row[ $key ] : '';
+	if ( isset( $row['_files'][ $key ] ) ) {
+		return '<a class="bde-file-link" href="' . esc_url( $row['_files'][ $key ] ) . '"><span class="dashicons dashicons-paperclip" aria-hidden="true"></span>' . esc_html( $text ) . '</a>';
+	}
+	return nl2br( esc_html( $words ? wp_trim_words( $text, $words ) : $text ) );
+}
+
+/**
+ * Everyone registered for any of these events, as one table with the details every
+ * form shares (name, email, phone, organisation, job title) and the event.
+ *
+ * Rows also carry _event (ID) and _state (open|closed) for the event filters.
+ *
+ * @param int[] $event_ids Events to include.
+ * @param int[] $ids       Only these entries (empty = all).
+ * @return array{columns: array<string,string>, rows: array<int, array<string,mixed>>}
+ */
+function bde_all_registrants( array $event_ids, array $ids = array() ) {
+	global $wpdb;
+	$event_ids = array_filter( array_map( 'intval', $event_ids ) );
+	$columns   = array(
+		'name'         => __( 'Name', 'bd-events' ),
+		'event'        => __( 'Event', 'bd-events' ),
+		'email'        => __( 'Email', 'bd-events' ),
+		'phone'        => __( 'Phone', 'bd-events' ),
+		'organisation' => __( 'Organisation', 'bd-events' ),
+		'job'          => __( 'Job title', 'bd-events' ),
+	);
+	if ( ! $event_ids ) {
+		return array(
+			'columns' => $columns,
+			'rows'    => array(),
+		);
+	}
+	$t    = bde_entries_table();
+	$sql  = "SELECT * FROM $t WHERE status <> 'trash' AND event_id IN (" . implode( ',', $event_ids ) . ')';
+	$sql .= $ids ? ' AND id IN (' . implode( ',', array_filter( array_map( 'intval', $ids ) ) ) . ')' : '';
+	$entries = $wpdb->get_results( $sql . ' ORDER BY id DESC' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integers only.
+
+	// Per event: which field holds the phone, organisation and job title.
+	$maps   = array();
+	$events = array();
+	$used   = array();
+	$rows   = array();
+	foreach ( $entries as $entry ) {
+		$event_id = (int) $entry->event_id;
+		if ( ! isset( $maps[ $event_id ] ) ) {
+			$map = array();
+			foreach ( bde_event_fields( $event_id ) as $field ) {
+				$text = $field['label'] . ' ' . $field['id'];
+				if ( 'phone' === $field['type'] || preg_match( '/phone|mobile|whatsapp|tel/i', $text ) ) {
+					$map += array( 'phone' => $field['id'] );
+				} elseif ( preg_match( '/compan|organi[sz]|business|employer|institution|firm|brand/i', $text ) && ! preg_match( '/name of (the )?event/i', $text ) ) {
+					$map += array( 'organisation' => $field['id'] );
+				} elseif ( preg_match( '/job|position|designation|role|title/i', $text ) && ! preg_match( '/name|e-?mail/i', $text ) ) {
+					$map += array( 'job' => $field['id'] );
+				}
+			}
+			$maps[ $event_id ]   = $map;
+			$events[ $event_id ] = array(
+				'title' => html_entity_decode( get_the_title( $event_id ), ENT_QUOTES ),
+				'date'  => bde_format_date_range( $event_id ),
+				'state' => 'closed' === bde_event_state( $event_id ) ? 'closed' : 'open',
+			);
+		}
+		$data = json_decode( (string) $entry->data, true );
+		$data = is_array( $data ) ? $data : array();
+		$name = trim( $entry->first_name . ' ' . $entry->last_name );
+		$row  = array(
+			'name'  => $name,
+			'email' => (string) $entry->email,
+			'event' => $events[ $event_id ]['title'],
+		);
+		foreach ( $maps[ $event_id ] as $key => $field_id ) {
+			if ( isset( $data[ $field_id ] ) ) {
+				$row[ $key ]   = bde_format_value( $data[ $field_id ] );
+				$used[ $key ] = ! empty( $used[ $key ] ) || '' !== $row[ $key ];
+			}
+		}
+		$row['_id']         = (int) $entry->id;
+		$row['_email']      = (string) $entry->email;
+		$row['_name']       = $name;
+		$row['_event']      = $event_id;
+		$row['_event_date'] = $events[ $event_id ]['date'];
+		$row['_state']      = $events[ $event_id ]['state'];
+		$row['_registered'] = get_date_from_gmt( $entry->created_at, 'Y-m-d H:i' );
+		$rows[]             = $row;
+	}
+	// Drop optional columns no form asked for.
+	foreach ( array( 'phone', 'organisation', 'job' ) as $key ) {
+		if ( empty( $used[ $key ] ) ) {
+			unset( $columns[ $key ] );
+		}
 	}
 	return array(
 		'columns' => $columns,

@@ -9,6 +9,32 @@ class BDE_Export {
 
 	public static function init() {
 		add_action( 'admin_post_bde_export', array( __CLASS__, 'export' ) );
+		add_action( 'admin_post_bde_export_all', array( __CLASS__, 'export_all' ) );
+	}
+
+	/**
+	 * Everyone across the user's events (or the rows selected / left visible in the dashboard).
+	 */
+	public static function export_all() {
+		check_admin_referer( 'bde_export_all' );
+		$events = array_map( 'intval', wp_list_pluck( bde_get_user_events(), 'ID' ) );
+		if ( ! $events ) {
+			wp_die( esc_html__( 'You don’t have any events yet.', 'bd-events' ), 403 );
+		}
+		$ids  = isset( $_REQUEST['ids'] ) ? array_filter( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_REQUEST['ids'] ) ) ) ) ) : array();
+		$data = bde_all_registrants( $events, $ids );
+
+		// The event's date gets its own column in the spreadsheet.
+		$columns = array();
+		foreach ( $data['columns'] as $key => $label ) {
+			$columns[ $key ] = $label;
+			if ( 'event' === $key ) {
+				$columns['_event_date'] = __( 'Event date', 'bd-events' );
+			}
+		}
+		$data['columns'] = $columns;
+
+		self::send_csv( 'all-registrants-' . ( $ids ? 'selection-' : '' ) . wp_date( 'Y-m-d' ) . '.csv', $data );
 	}
 
 	public static function export() {
@@ -50,7 +76,8 @@ class BDE_Export {
 		foreach ( array_reverse( $data['rows'] ) as $row ) {
 			$line = array();
 			foreach ( array_keys( $data['columns'] ) as $key ) {
-				$line[] = self::cell( isset( $row[ $key ] ) ? $row[ $key ] : '' );
+				// Uploads export as their download link (it asks the reader to log in).
+				$line[] = isset( $row['_files'][ $key ] ) ? $row['_files'][ $key ] : self::cell( isset( $row[ $key ] ) ? $row[ $key ] : '' );
 			}
 			$line[] = $row['_registered'];
 			fputcsv( $out, $line );
