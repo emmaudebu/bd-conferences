@@ -226,6 +226,7 @@ class BDC_Home_Settings {
 			'cta_stat_label'        => 'text',
 			'newsletter_form'       => 'int:0:999999',
 			'newsletter_title'      => 'text',
+			'newsletter_text'       => 'text',
 		);
 		for ( $i = 1; $i <= 6; $i++ ) {
 			$schema[ "format{$i}_title" ] = 'text';
@@ -921,6 +922,7 @@ class BDC_Home_Settings {
 				</select>
 			</div>
 			<?php self::field( 'newsletter_title', __( 'Sign-up title', 'bdconf' ) ); ?>
+			<?php self::field( 'newsletter_text', __( 'Sign-up text', 'bdconf' ), __( 'One short line under the title', 'bdconf' ) ); ?>
 		</section>
 		<?php
 	}

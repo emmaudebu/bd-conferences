@@ -120,6 +120,7 @@ function bdc_mod( $key ) {
 			'cta_stat_label'         => __( 'Events convened', 'bdconf' ),
 			'newsletter_form'        => '',
 			'newsletter_title'       => __( 'Hear about new events first', 'bdconf' ),
+			'newsletter_text'        => __( 'New dates, speakers and early registration, straight to your inbox before anyone else.', 'bdconf' ),
 
 			'email'                  => '',
 			'phone'                  => '',

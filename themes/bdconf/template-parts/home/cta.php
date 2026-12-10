@@ -54,9 +54,45 @@ if ( '' === $stat && bdc_events_active() ) {
 		</div>
 
 		<?php if ( $form_id && shortcode_exists( 'bd_form' ) ) : ?>
+			<?php
+			// "Join 1,200+ readers" once the list is big enough to be worth saying, counted twice a day.
+			$readers = get_transient( 'bdc_newsletter_readers' );
+			if ( false === $readers ) {
+				$readers = class_exists( 'BDE_Contacts' ) ? BDE_Contacts::counts()['subscribed'] : 0;
+				set_transient( 'bdc_newsletter_readers', $readers, 12 * HOUR_IN_SECONDS );
+			}
+			$readers = (int) $readers >= 100 ? floor( $readers / ( $readers >= 1000 ? 100 : 10 ) ) * ( $readers >= 1000 ? 100 : 10 ) : 0;
+			?>
 			<div class="cta2__newsletter">
-				<h3><?php echo esc_html( bdc_mod( 'newsletter_title' ) ); ?></h3>
-				<?php echo do_shortcode( '[bd_form id="' . $form_id . '"]' ); ?>
+				<div class="nl__glow" aria-hidden="true"></div>
+				<div class="nl__intro">
+					<span class="nl__badge" aria-hidden="true">
+						<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>
+						<i></i>
+					</span>
+					<div>
+						<p class="nl__kicker"><?php esc_html_e( 'The BusinessDay events list', 'bdconf' ); ?></p>
+						<h3 class="nl__title"><?php echo esc_html( bdc_mod( 'newsletter_title' ) ); ?></h3>
+						<?php if ( bdc_mod( 'newsletter_text' ) ) : ?>
+							<p class="nl__text"><?php echo esc_html( bdc_mod( 'newsletter_text' ) ); ?></p>
+						<?php endif; ?>
+					</div>
+				</div>
+				<div class="nl__form">
+					<?php echo do_shortcode( '[bd_form id="' . $form_id . '"]' ); ?>
+					<ul class="nl__notes">
+						<?php if ( $readers ) : ?>
+							<li class="nl__notes-count">
+								<?php
+								/* translators: %s: number of subscribers, e.g. 1,200 */
+								echo esc_html( sprintf( __( 'Join %s+ readers', 'bdconf' ), number_format_i18n( $readers ) ) );
+								?>
+							</li>
+						<?php endif; ?>
+						<li><?php esc_html_e( 'Early registration', 'bdconf' ); ?></li>
+						<li><?php esc_html_e( 'No spam, unsubscribe any time', 'bdconf' ); ?></li>
+					</ul>
+				</div>
 			</div>
 		<?php endif; ?>
 	</div>
