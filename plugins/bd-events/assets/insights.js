@@ -132,6 +132,44 @@
 		draw( 14 );
 	} );
 
+	/* Copy a link to the clipboard (falls back to selecting it). */
+	document.querySelectorAll( '[data-bdi-share]' ).forEach( function ( box ) {
+		var input = box.querySelector( '[data-bdi-share-url]' );
+		var button = box.querySelector( '[data-bdi-share-copy]' );
+		var label = button.querySelector( '[data-bdi-share-label]' );
+		var text = label.textContent;
+		var timer;
+
+		var done = function () {
+			box.classList.add( 'is-copied' );
+			label.textContent = button.getAttribute( 'data-done' );
+			window.clearTimeout( timer );
+			timer = window.setTimeout( function () {
+				box.classList.remove( 'is-copied' );
+				label.textContent = text;
+			}, 2000 );
+		};
+		var fallback = function () {
+			input.select();
+			try {
+				if ( document.execCommand( 'copy' ) ) {
+					done();
+				}
+			} catch ( e ) {}
+		};
+
+		input.addEventListener( 'focus', function () {
+			input.select();
+		} );
+		button.addEventListener( 'click', function () {
+			if ( navigator.clipboard && window.isSecureContext ) {
+				navigator.clipboard.writeText( input.value ).then( done, fallback );
+			} else {
+				fallback();
+			}
+		} );
+	} );
+
 	/* Events list: tabs and search. */
 	document.querySelectorAll( '[data-bdi-events]' ).forEach( function ( panel ) {
 		var tabs = panel.querySelectorAll( '[data-bdi-tab]' );

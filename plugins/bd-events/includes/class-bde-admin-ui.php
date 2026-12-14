@@ -67,7 +67,9 @@ class BDE_Admin_UI {
 	 * Replace the core Dashboard widgets with the events overview.
 	 */
 	public static function dashboard() {
-		if ( ! current_user_can( 'edit_posts' ) ) {
+		// Only the site's own Dashboard: /wp-admin/user/ and /wp-admin/network/ also fire
+		// load-index.php, and on a single site WordPress redirects those after this hook.
+		if ( ! current_user_can( 'edit_posts' ) || is_user_admin() || is_network_admin() ) {
 			return;
 		}
 		global $title, $parent_file;
@@ -156,6 +158,16 @@ class BDE_Admin_UI {
 						'url'   => admin_url( 'admin.php?page=bde-contacts' ),
 						'note'  => __( 'On your mailing list', 'bd-events' ),
 					),
+				)
+			);
+
+			BDE_Insights::share_link(
+				__( 'Organiser dashboard link', 'bd-events' ),
+				__( 'Send this to your organisers. They sign in here to see their events, download registrants and email attendees.', 'bd-events' ),
+				bde_dashboard_url(),
+				array(
+					array( __( 'Add organiser', 'bd-events' ), admin_url( 'user-new.php' ), 'plus' ),
+					array( __( 'Open', 'bd-events' ), bde_dashboard_url(), 'external' ),
 				)
 			);
 			?>

@@ -463,6 +463,38 @@ class BDE_Insights {
 	 *
 	 * @param array[] $items [label, url, icon, note?]
 	 */
+	/**
+	 * A link to hand out, with a copy button: e.g. the organiser dashboard for new organisers.
+	 *
+	 * @param array $links Extra buttons: array( label, url, icon ).
+	 */
+	public static function share_link( $title, $text, $url, array $links = array() ) {
+		$id = 'bdi-share-' . wp_unique_id();
+		?>
+		<section class="bdi-share" data-bdi-share>
+			<span class="bdi-share__icon" aria-hidden="true"><?php echo self::icon( 'shield', 22 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+			<div class="bdi-share__copy">
+				<h2 class="bdi-share__title"><label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $title ); ?></label></h2>
+				<p class="bdi-share__text"><?php echo esc_html( $text ); ?></p>
+			</div>
+			<div class="bdi-share__field">
+				<input type="text" id="<?php echo esc_attr( $id ); ?>" class="bdi-share__url" value="<?php echo esc_url( $url ); ?>" readonly data-bdi-share-url>
+				<button type="button" class="bdi-btn bdi-btn--accent bdi-share__btn" data-bdi-share-copy data-done="<?php esc_attr_e( 'Copied!', 'bd-events' ); ?>">
+					<svg class="bdi-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>
+					<span data-bdi-share-label><?php esc_html_e( 'Copy link', 'bd-events' ); ?></span>
+				</button>
+			</div>
+			<?php if ( $links ) : ?>
+				<div class="bdi-share__links">
+					<?php foreach ( $links as $link ) : ?>
+						<a class="bdi-btn bdi-btn--line" href="<?php echo esc_url( $link[1] ); ?>"<?php echo 'external' === $link[2] ? ' target="_blank" rel="noopener"' : ''; ?>><?php echo self::icon( $link[2], 15 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo esc_html( $link[0] ); ?></a>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+		</section>
+		<?php
+	}
+
 	public static function shortcuts( array $items ) {
 		?>
 		<nav class="bdi-shortcuts" aria-label="<?php esc_attr_e( 'Shortcuts', 'bd-events' ); ?>">

@@ -266,6 +266,32 @@
 		} );
 	}
 
+	// Account menu: close it when clicking elsewhere or pressing Escape.
+	// Inside the mobile menu it always stays open, as a card.
+	var account = document.querySelector( '[data-account]' );
+	if ( account ) {
+		var mobile = window.matchMedia( '(max-width: 1200px)' );
+		var fit = function () {
+			account.open = mobile.matches;
+		};
+		fit();
+		if ( mobile.addEventListener ) {
+			mobile.addEventListener( 'change', fit );
+		}
+		document.addEventListener( 'click', function ( event ) {
+			if ( account.open && ! mobile.matches && ! account.contains( event.target ) ) {
+				account.open = false;
+			}
+		} );
+		account.addEventListener( 'keydown', function ( event ) {
+			if ( event.key === 'Escape' && account.open && ! mobile.matches ) {
+				event.stopPropagation();
+				account.open = false;
+				account.querySelector( 'summary' ).focus();
+			}
+		} );
+	}
+
 	// Countdowns to an event start (unix seconds).
 	var countdowns = document.querySelectorAll( '[data-countdown]' );
 	if ( countdowns.length ) {

@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BDE_VERSION', '1.7.0' );
+define( 'BDE_VERSION', '1.7.1' );
 define( 'BDE_DB_VERSION', '2' );
 define( 'BDE_FILE', __FILE__ );
 define( 'BDE_DIR', plugin_dir_path( __FILE__ ) );
