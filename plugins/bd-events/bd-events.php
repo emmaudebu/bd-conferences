@@ -1,11 +1,12 @@
 <?php
 /**
  * Plugin Name:       BD Events
- * Description:       Event manager for BusinessDay Conferences: events with built-in registration forms, automatic closing, organiser dashboard, CSV export, contacts and email campaigns.
- * Version:     1.7.0
+ * Description:       Event manager for BusinessDay Conferences: events with built-in registration forms, automatic closing, organiser dashboard, CSV export, contacts and email campaigns. Developed by <a href="https://www.linkedin.com/in/ifeanyiudebu/">Ifeanyi Chukwu</a>.
+ * Version:           1.7.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
- * Author:            BusinessDay Conferences
+ * Author:            Ifeanyi Chukwu
+ * Author URI:        https://www.linkedin.com/in/ifeanyiudebu/
  * Text Domain:       bd-events
  */
 
