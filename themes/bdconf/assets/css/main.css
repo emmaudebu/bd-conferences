@@ -1066,6 +1066,93 @@ p {
 	color: var(--white);
 }
 
+/* Event group tabs (Lagos A-List, Lagos, Abuja, South East) on the Events page. */
+.egroups {
+	position: relative;
+	display: flex;
+	gap: 6px;
+	margin-bottom: 28px;
+	padding: 6px;
+	overflow-x: auto;
+	border: 1px solid var(--line);
+	border-radius: 20px;
+	background: var(--white);
+	box-shadow: 0 18px 40px -32px rgba(11, 13, 18, 0.45);
+	scrollbar-width: none;
+}
+
+.egroups::-webkit-scrollbar {
+	display: none;
+}
+
+.egroups__tab {
+	display: inline-flex;
+	flex: 1 0 auto;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	padding: 13px 20px;
+	border-radius: 14px;
+	color: var(--ink);
+	font-size: 15px;
+	font-weight: 700;
+	text-decoration: none;
+	white-space: nowrap;
+	transition: background 0.18s, color 0.18s;
+}
+
+.egroups__tab:hover {
+	background: var(--paper);
+}
+
+.egroups__tab.is-active {
+	background: var(--ink);
+	color: var(--white);
+	box-shadow: 0 12px 24px -14px rgba(11, 13, 18, 0.8);
+}
+
+.egroups__tab.is-empty:not(.is-active) {
+	color: var(--muted);
+}
+
+.egroups__count {
+	display: inline-grid;
+	place-items: center;
+	min-width: 26px;
+	height: 22px;
+	padding: 0 7px;
+	border-radius: 999px;
+	background: rgba(200, 16, 46, 0.1);
+	color: var(--accent);
+	font-size: 12px;
+	font-weight: 800;
+}
+
+.egroups__tab.is-active .egroups__count {
+	background: var(--accent);
+	color: var(--white);
+}
+
+.egroups__tab.is-empty:not(.is-active) .egroups__count {
+	background: var(--paper);
+	color: var(--muted);
+}
+
+@media (max-width: 600px) {
+	.egroups {
+		margin-inline: calc(var(--gutter) * -1);
+		padding-inline: var(--gutter);
+		border-inline: 0;
+		border-radius: 0;
+	}
+
+	.egroups__tab {
+		flex: none;
+		padding: 11px 16px;
+		font-size: 14px;
+	}
+}
+
 /* Event cards ------------------------------------------------------------ */
 /* "soon": the three nearest events, full-bleed photo. "card": all others, white card. */
 
@@ -1428,20 +1515,6 @@ p {
 	display: flex;
 	gap: 10px;
 	margin-top: 16px;
-}
-
-.ecard__price {
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	height: 48px;
-	padding: 0 20px;
-	border-radius: 999px;
-	background: rgba(255, 255, 255, 0.18);
-	-webkit-backdrop-filter: blur(10px);
-	backdrop-filter: blur(10px);
-	font-size: 18px;
-	font-weight: 600;
 }
 
 .ecard__btn--light {
@@ -2016,6 +2089,201 @@ p {
 	padding-bottom: clamp(64px, 8vw, 112px);
 }
 
+/* "About this event": a card with a red edge, a callout for an opening "Note:" line, and a register nudge. */
+.about {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	padding: clamp(24px, 3.4vw, 40px);
+	border: 1px solid var(--line);
+	border-radius: 28px;
+	background: var(--white);
+	box-shadow: 0 30px 60px -44px rgba(11, 13, 18, 0.45);
+}
+
+.about::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	width: 5px;
+	background: linear-gradient(180deg, var(--accent-light), var(--accent) 50%, var(--accent-dark));
+}
+
+.about__glow {
+	position: absolute;
+	z-index: -1;
+	top: -120px;
+	right: -120px;
+	width: 320px;
+	height: 320px;
+	border-radius: 50%;
+	background: radial-gradient(circle, rgba(200, 16, 46, 0.12), transparent 70%);
+}
+
+.about__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 14px 16px;
+	margin-bottom: 24px;
+}
+
+.about__icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 52px;
+	height: 52px;
+	border-radius: 16px;
+	background: linear-gradient(145deg, var(--accent-light), var(--accent) 60%, var(--accent-dark));
+	color: var(--white);
+	box-shadow: 0 14px 28px -14px rgba(200, 16, 46, 0.9);
+	transform: rotate(-6deg);
+}
+
+.about__kicker {
+	margin: 0 0 4px;
+	color: var(--accent);
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+}
+
+.about__title {
+	margin: 0;
+	font-family: var(--font-display);
+	font-size: clamp(30px, 3.2vw, 40px);
+	font-weight: 900;
+	line-height: 0.95;
+	text-transform: uppercase;
+}
+
+.about__badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	margin-left: auto;
+	padding: 8px 14px;
+	border: 1px solid rgba(161, 92, 0, 0.25);
+	border-radius: 999px;
+	background: linear-gradient(135deg, #fff4dc, #ffe6b0);
+	color: #7a4500;
+	font-size: 13px;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.about__callout {
+	position: relative;
+	overflow: hidden;
+	margin-bottom: 24px;
+	padding: clamp(20px, 3vw, 30px) clamp(20px, 3vw, 32px);
+	border-radius: 20px;
+	background:
+		radial-gradient(70% 120% at 100% 0%, rgba(255, 84, 104, 0.35), transparent 60%),
+		radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.07) 1px, transparent 0) 0 0 / 18px 18px,
+		var(--ink);
+	color: var(--white);
+}
+
+.about__label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 12px;
+	padding: 6px 12px;
+	border-radius: 999px;
+	background: var(--accent);
+	color: var(--white);
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+
+.about__label::before {
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--white);
+	animation: about-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes about-pulse {
+	50% {
+		opacity: 0.35;
+	}
+}
+
+.about__headline {
+	margin: 0;
+	font-family: var(--font-display);
+	font-size: clamp(28px, 3.4vw, 44px);
+	font-weight: 900;
+	line-height: 0.98;
+	text-transform: uppercase;
+}
+
+.about__body {
+	color: #2b2f3a;
+}
+
+.about__body > p:first-child {
+	color: var(--ink);
+	font-size: 19px;
+	font-weight: 500;
+	line-height: 1.6;
+}
+
+.about__foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px 20px;
+	margin-top: 28px;
+	padding-top: 22px;
+	border-top: 1px dashed var(--line);
+}
+
+.about__foot p {
+	margin: 0;
+	color: var(--muted);
+	font-size: 15px;
+}
+
+.about__foot strong {
+	color: var(--ink);
+}
+
+@media (max-width: 600px) {
+	.about__head > div {
+		flex: 1 1 calc(100% - 68px);
+		min-width: 0;
+	}
+
+	.about__badge {
+		margin-left: 0;
+	}
+
+	.about__foot .btn {
+		width: 100%;
+		justify-content: center;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.about__label::before {
+		animation: none;
+	}
+}
+
 .event-section__title {
 	margin-bottom: 18px;
 	font-size: 26px;
@@ -2372,6 +2640,150 @@ p {
 .is-style-section-ink .wp-block-group.is-style-card {
 	background: var(--ink-2);
 	box-shadow: 0 0 0 1px var(--line-dark);
+}
+
+/* Call to action banner: a red card with the pitch on the left and the buttons on the right
+   (a Group block with the "Call to action" style: eyebrow, heading, text, buttons). */
+.wp-block-group.is-style-cta {
+	position: relative;
+	isolation: isolate;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: clamp(24px, 5vw, 72px);
+	margin-top: clamp(48px, 7vw, 96px) !important;
+	margin-bottom: clamp(48px, 7vw, 96px) !important;
+	padding: clamp(32px, 5vw, 64px) clamp(24px, 5vw, 72px);
+	overflow: hidden;
+	border-radius: 28px;
+	background:
+		radial-gradient(90% 120% at 0% 0%, rgba(255, 255, 255, 0.16), transparent 55%),
+		repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 14px),
+		linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
+	color: var(--white);
+	box-shadow: 0 40px 80px -40px rgba(158, 11, 35, 0.7);
+}
+
+/* Two rings in the corner. */
+.wp-block-group.is-style-cta::before,
+.wp-block-group.is-style-cta::after {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	right: -90px;
+	bottom: -150px;
+	width: 380px;
+	height: 380px;
+	border: 1.5px solid rgba(255, 255, 255, 0.16);
+	border-radius: 50%;
+}
+
+.wp-block-group.is-style-cta::after {
+	right: -30px;
+	bottom: -90px;
+	width: 260px;
+	height: 260px;
+	border-color: rgba(255, 255, 255, 0.1);
+}
+
+.wp-block-group.is-style-cta > * {
+	grid-column: 1;
+	max-width: 36em !important;
+	margin: 0 !important;
+}
+
+.wp-block-group.is-style-cta > * + * {
+	margin-top: 14px !important;
+}
+
+.wp-block-group.is-style-cta > .wp-block-buttons {
+	grid-column: 2;
+	grid-row: 1 / span 6;
+	flex-direction: column;
+	align-items: stretch;
+	margin: 0 !important;
+}
+
+.entry-content .is-style-cta :is(h2, h3, p),
+.entry-content .is-style-cta .is-style-display em {
+	color: var(--white);
+}
+
+.entry-content .is-style-cta .is-style-display em {
+	text-decoration: underline;
+	text-decoration-color: rgba(255, 255, 255, 0.45);
+	text-decoration-thickness: 3px;
+	text-underline-offset: 6px;
+}
+
+.entry-content .is-style-cta .is-style-eyebrow {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	color: rgba(255, 255, 255, 0.85);
+}
+
+.entry-content .is-style-cta .is-style-eyebrow::before {
+	content: "";
+	width: 28px;
+	height: 2px;
+	background: var(--white);
+}
+
+.entry-content .is-style-cta .is-style-lead {
+	color: rgba(255, 255, 255, 0.85);
+}
+
+.is-style-cta .wp-block-button__link {
+	justify-content: center;
+	min-width: 220px;
+	background: var(--white);
+	color: var(--accent);
+	box-shadow: 0 18px 36px -18px rgba(0, 0, 0, 0.6);
+}
+
+.is-style-cta .wp-block-button__link::after {
+	content: "→";
+	transition: transform 0.2s var(--ease);
+}
+
+.is-style-cta .wp-block-button__link:hover {
+	background: var(--ink);
+	color: var(--white);
+}
+
+.is-style-cta .wp-block-button__link:hover::after {
+	transform: translateX(4px);
+}
+
+.is-style-cta .wp-block-button.is-style-outline .wp-block-button__link {
+	border-color: rgba(255, 255, 255, 0.55);
+	background: rgba(255, 255, 255, 0.06);
+	color: var(--white);
+	box-shadow: none;
+}
+
+.is-style-cta .wp-block-button.is-style-outline .wp-block-button__link:hover {
+	border-color: var(--white);
+	background: var(--white);
+	color: var(--accent);
+}
+
+@media (max-width: 782px) {
+	.wp-block-group.is-style-cta {
+		grid-template-columns: 1fr;
+	}
+
+	.wp-block-group.is-style-cta > .wp-block-buttons {
+		grid-column: 1;
+		grid-row: auto;
+		margin-top: 24px !important;
+	}
+
+	.is-style-cta .wp-block-button__link {
+		width: 100%;
+		min-width: 0;
+	}
 }
 
 /* Card columns */

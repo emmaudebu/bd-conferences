@@ -69,6 +69,11 @@ function bdc_meta_description() {
 		$intro = BDE_Galleries::settings()['intro'];
 		return bdc_seo_trim( $intro ? $intro : __( 'Photos from BusinessDay conferences, summits and award nights.', 'bdconf' ) );
 	}
+	if ( is_tax( 'bd_event_group' ) ) {
+		$term = get_queried_object();
+		/* translators: %s: event group, e.g. Lagos Events */
+		return bdc_seo_trim( $term->description ? $term->description : sprintf( __( 'BusinessDay Conferences %s: upcoming conferences, summits and award nights, with dates, venues and registration.', 'bdconf' ), $term->name ) );
+	}
 	if ( is_tax( 'bd_event_type' ) ) {
 		$term = get_queried_object();
 		/* translators: %s: event type */
@@ -118,6 +123,9 @@ function bdc_meta_url() {
 	if ( is_post_type_archive( 'bd_event' ) ) {
 		return 'past' === get_query_var( 'when' ) ? add_query_arg( 'when', 'past', get_post_type_archive_link( 'bd_event' ) ) : get_post_type_archive_link( 'bd_event' );
 	}
+	if ( is_tax( 'bd_event_group' ) && 'past' === get_query_var( 'when' ) ) {
+		return add_query_arg( 'when', 'past', get_term_link( get_queried_object() ) );
+	}
 	if ( is_tax() ) {
 		return get_term_link( get_queried_object() );
 	}
@@ -147,6 +155,10 @@ add_filter(
 			if ( $date && ! preg_match( '/\b20\d\d\b/', $parts['title'] ) ) {
 				$parts['title'] .= ' ' . wp_date( 'Y', $date );
 			}
+		} elseif ( is_tax( 'bd_event_group' ) && function_exists( 'bde_group_short_name' ) ) {
+			$group          = get_queried_object();
+			/* translators: %s: event group, e.g. Lagos */
+			$parts['title'] = 'past' === get_query_var( 'when' ) ? sprintf( __( 'Past %s events', 'bdconf' ), bde_group_short_name( $group ) ) : $group->name;
 		} elseif ( is_404() ) {
 			$parts['title'] = __( 'Page not found', 'bdconf' );
 		}
@@ -287,8 +299,6 @@ function bdc_structured_data() {
 							'@type'         => 'Offer',
 							'url'           => $cta['url'],
 							'availability'  => 'https://schema.org/InStock',
-							'price'         => preg_match( '/^\s*free\s*$/i', $e['price'] ) || '' === trim( $e['price'] ) ? '0' : preg_replace( '/[^\d.]/', '', $e['price'] ),
-							'priceCurrency' => preg_match( '/\$|usd/i', $e['price'] ) ? 'USD' : 'NGN',
 							'validFrom'     => get_the_date( 'c', $id ),
 						),
 						'strlen'

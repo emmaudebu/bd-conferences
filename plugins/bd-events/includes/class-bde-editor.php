@@ -64,6 +64,10 @@ class BDE_Editor {
 				'noDate'      => __( 'Date to be confirmed', 'bd-events' ),
 				'endBefore'   => __( 'The end time is before the start time. It will be set to the end of the start day.', 'bd-events' ),
 				'closesAuto'  => __( 'Registration closes automatically when the event ends.', 'bd-events' ),
+				'sharedOther'  => __( 'Also used by 1 other event. Changing the shared form changes the form on both. Registrants stay separate per event.', 'bd-events' ),
+				/* translators: %s: number of other events */
+				'sharedOthers' => __( 'Also used by %s other events. Changing the shared form changes the form on all of them. Registrants stay separate per event.', 'bd-events' ),
+				'sharedOnly'   => __( 'Only this event uses it so far. Edit the shared form to change these fields.', 'bd-events' ),
 			)
 		);
 	}
@@ -151,7 +155,7 @@ class BDE_Editor {
 								<p class="bde-mini__kicker" data-preview-city><?php echo esc_html( $e['city'] ); ?></p>
 								<p class="bde-mini__title" data-preview-title><?php echo esc_html( $post->post_title ? $post->post_title : __( 'Your event name', 'bd-events' ) ); ?></p>
 								<p class="bde-mini__meta" data-preview-when><?php echo esc_html( $e['start'] ? bde_format_date_range( $post->ID ) : __( 'Date to be confirmed', 'bd-events' ) ); ?></p>
-								<p class="bde-mini__foot"><span data-preview-price><?php echo esc_html( $e['price'] ); ?></span><span class="bde-mini__cta"><?php esc_html_e( 'Register', 'bd-events' ); ?> →</span></p>
+								<p class="bde-mini__foot"><span class="bde-mini__cta"><?php esc_html_e( 'Register', 'bd-events' ); ?> →</span></p>
 							</div>
 						</div>
 					</section>
@@ -241,6 +245,29 @@ class BDE_Editor {
 				</div>
 			</div>
 
+			<?php
+			$groups = bde_event_groups();
+			$group  = bde_event_group( $post->ID );
+			if ( $groups ) :
+				?>
+				<div class="bde-field">
+					<span class="bde-label" id="bde-group-label"><?php esc_html_e( 'Event group', 'bd-events' ); ?> <span class="bde-hint"><?php esc_html_e( 'Which tab it appears under on the Events page.', 'bd-events' ); ?></span></span>
+					<input type="hidden" name="bde_group_present" value="1">
+					<div class="bde-chips" role="radiogroup" aria-labelledby="bde-group-label">
+						<?php foreach ( $groups as $term ) : ?>
+							<label class="bde-chip">
+								<input type="radio" name="bde_group" value="<?php echo (int) $term->term_id; ?>" <?php checked( $group && $group->term_id === $term->term_id ); ?>>
+								<span><?php echo esc_html( $term->name ); ?></span>
+							</label>
+						<?php endforeach; ?>
+						<label class="bde-chip">
+							<input type="radio" name="bde_group" value="0" <?php checked( ! $group ); ?>>
+							<span><?php esc_html_e( 'None', 'bd-events' ); ?></span>
+						</label>
+					</div>
+				</div>
+			<?php endif; ?>
+
 			<div class="bde-field">
 				<span class="bde-label"><?php esc_html_e( 'Full description', 'bd-events' ); ?> <span class="bde-hint"><?php esc_html_e( 'Agenda, speakers, who should attend. You can add images and links.', 'bd-events' ); ?></span></span>
 				<div class="bde-editor-wrap">
@@ -309,7 +336,7 @@ class BDE_Editor {
 
 	private static function section_registration( $post, $e ) {
 		$mode   = (string) get_post_meta( $post->ID, '_bde_reg_mode', true );
-		$fields = bde_event_fields( $post->ID );
+		$fields = bde_event_own_fields( $post->ID );
 		if ( '' === $mode ) {
 			// New events start with a form; older ones keep their external link.
 			$mode = $e['external_url'] ? 'external' : 'form';
@@ -325,12 +352,7 @@ class BDE_Editor {
 		);
 		?>
 		<section class="bde-card" id="bde-registration">
-			<?php self::card_head( '04', __( 'Registration & tickets', 'bd-events' ), __( 'How people sign up, and what it costs.', 'bd-events' ) ); ?>
-
-			<div class="bde-field bde-field--narrow">
-				<label for="bde_price"><?php esc_html_e( 'Price', 'bd-events' ); ?> <span class="bde-hint"><?php esc_html_e( 'Shown as a label, e.g. Free or ₦150,000.', 'bd-events' ); ?></span></label>
-				<input type="text" id="bde_price" name="bde_price" value="<?php echo esc_attr( $e['price'] ); ?>" placeholder="<?php esc_attr_e( 'Free', 'bd-events' ); ?>" data-preview="price">
-			</div>
+			<?php self::card_head( '04', __( 'Registration & tickets', 'bd-events' ), __( 'How people sign up.', 'bd-events' ) ); ?>
 
 			<div class="bde-modes" role="radiogroup" aria-label="<?php esc_attr_e( 'How people register', 'bd-events' ); ?>" data-bde-modes>
 				<?php foreach ( $modes as $value => $mode_info ) : ?>
@@ -343,7 +365,10 @@ class BDE_Editor {
 			</div>
 
 			<div class="bde-mode-pane" data-bde-mode-pane="form" <?php echo 'form' === $mode ? '' : 'hidden'; ?>>
-				<?php BDE_Form_Builder::render( $fields, 'bde_fields', true ); ?>
+				<?php self::form_source( $post ); ?>
+				<div data-bde-source-pane="own" <?php echo bde_event_shared_form( $post->ID ) ? 'hidden' : ''; ?>>
+					<?php BDE_Form_Builder::render( $fields, 'bde_fields', true ); ?>
+				</div>
 				<div class="bde-field bde-field--narrow bde-field--spaced">
 					<label for="bde_submit_label"><?php esc_html_e( 'Button text', 'bd-events' ); ?></label>
 					<input type="text" id="bde_submit_label" name="bde_submit_label" value="<?php echo esc_attr( $submit ); ?>" placeholder="<?php esc_attr_e( 'Register now', 'bd-events' ); ?>">
@@ -363,6 +388,79 @@ class BDE_Editor {
 				<span class="bde-switch__text"><strong><?php esc_html_e( 'Close registration now', 'bd-events' ); ?></strong><small><?php esc_html_e( 'Stop new sign-ups before the event ends, e.g. when it sells out.', 'bd-events' ); ?></small></span>
 			</label>
 		</section>
+		<?php
+	}
+
+	/**
+	 * Own fields, or a shared form from Forms that several events use: edit it once, every event follows.
+	 * Registrations are always saved per event, so registrants never mix.
+	 */
+	private static function form_source( $post ) {
+		$current = bde_event_shared_form( $post->ID );
+		$saved   = (int) get_post_meta( $post->ID, '_bde_shared_form', true );
+		$forms   = array_filter(
+			get_posts(
+				array(
+					'post_type'   => BDE_Forms::POST_TYPE,
+					'post_status' => array( 'publish', 'draft', 'private' ),
+					'numberposts' => -1,
+					'orderby'     => 'title',
+					'order'       => 'ASC',
+				)
+			),
+			function ( $form ) use ( $current ) {
+				$type = BDE_Forms::form_settings( $form->ID )['type'];
+				return $form->ID === $current || 'event' === $type || ( 'newsletter' !== $type && array_filter( BDE_Forms::form_fields( $form->ID ), fn( $f ) => 'email' === $f['type'] ) );
+			}
+		);
+		$new_url = admin_url( 'post-new.php?post_type=' . BDE_Forms::POST_TYPE . '&bdf_type=event' );
+		?>
+		<div class="bde-source" data-bde-source>
+			<div class="bde-source__switch" role="radiogroup" aria-label="<?php esc_attr_e( 'Which form', 'bd-events' ); ?>">
+				<label class="bde-chip">
+					<input type="radio" name="bde_form_source" value="own" <?php checked( ! $current ); ?>>
+					<span><?php esc_html_e( 'This event’s own form', 'bd-events' ); ?></span>
+				</label>
+				<label class="bde-chip">
+					<input type="radio" name="bde_form_source" value="shared" <?php checked( (bool) $current ); ?> <?php disabled( ! $forms ); ?>>
+					<span><?php esc_html_e( 'A shared form', 'bd-events' ); ?></span>
+				</label>
+				<?php if ( ! $forms ) : ?>
+					<a class="bde-source__new" href="<?php echo esc_url( $new_url ); ?>" target="_blank"><?php esc_html_e( '+ Create a shared form', 'bd-events' ); ?></a>
+				<?php endif; ?>
+			</div>
+			<?php if ( $saved && ! $current ) : ?>
+				<p class="bde-source__warn"><?php esc_html_e( 'The shared form this event used was deleted, so it is using its own fields below.', 'bd-events' ); ?></p>
+			<?php endif; ?>
+
+			<?php if ( $forms ) : ?>
+				<div class="bde-source__shared" data-bde-source-pane="shared" <?php echo $current ? '' : 'hidden'; ?>>
+					<div class="bde-source__pick">
+						<label for="bde_shared_form"><?php esc_html_e( 'Shared form', 'bd-events' ); ?></label>
+						<select id="bde_shared_form" name="bde_shared_form" data-bde-shared-select>
+							<?php foreach ( $forms as $form ) : ?>
+								<?php
+								$fields = BDE_Forms::form_fields( $form->ID );
+								$others = array_diff( bde_events_using_form( $form->ID ), array( $post->ID ) );
+								?>
+								<option value="<?php echo (int) $form->ID; ?>" <?php selected( $current, $form->ID ); ?>
+									data-fields="<?php echo esc_attr( wp_json_encode( array_values( array_map( fn( $f ) => array( 'label' => '' !== trim( (string) $f['label'] ) ? $f['label'] : $f['type'], 'required' => ! empty( $f['required'] ) ), array_filter( $fields, fn( $f ) => 'heading' !== $f['type'] ) ) ) ) ); ?>"
+									data-edit="<?php echo esc_url( get_edit_post_link( $form->ID, 'raw' ) ); ?>"
+									data-others="<?php echo (int) count( $others ); ?>"
+									data-email="<?php echo array_filter( $fields, fn( $f ) => 'email' === $f['type'] ) ? '1' : '0'; ?>">
+									<?php echo esc_html( get_the_title( $form ) . ( 'publish' === $form->post_status ? '' : ' (' . __( 'draft', 'bd-events' ) . ')' ) ); ?>
+								</option>
+							<?php endforeach; ?>
+						</select>
+						<a class="bde-btn bde-btn--ghost" href="#" target="_blank" data-bde-shared-edit><?php esc_html_e( 'Edit shared form', 'bd-events' ); ?> ↗</a>
+						<a class="bde-source__new" href="<?php echo esc_url( $new_url ); ?>" target="_blank"><?php esc_html_e( '+ New shared form', 'bd-events' ); ?></a>
+					</div>
+					<p class="bde-source__note" data-bde-shared-note></p>
+					<p class="bde-source__warn" data-bde-shared-noemail hidden><?php esc_html_e( 'This form has no Email field, so registrants won’t get a confirmation email and can’t be emailed later.', 'bd-events' ); ?></p>
+					<ol class="bde-source__fields" data-bde-shared-fields></ol>
+				</div>
+			<?php endif; ?>
+		</div>
 		<?php
 	}
 

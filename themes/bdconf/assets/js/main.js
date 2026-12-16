@@ -292,6 +292,13 @@
 		} );
 	}
 
+	// Event group tabs: on narrow screens, scroll the selected group into view.
+	var groupTabs = document.querySelector( '.egroups' );
+	var groupActive = groupTabs && groupTabs.querySelector( '.is-active' );
+	if ( groupActive && groupTabs.scrollWidth > groupTabs.clientWidth ) {
+		groupTabs.scrollLeft = groupActive.offsetLeft - ( groupTabs.clientWidth - groupActive.offsetWidth ) / 2;
+	}
+
 	// Countdowns to an event start (unix seconds).
 	var countdowns = document.querySelectorAll( '[data-countdown]' );
 	if ( countdowns.length ) {

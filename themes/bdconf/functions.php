@@ -5,7 +5,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BDC_VERSION', '1.10.3' );
+define( 'BDC_VERSION', '1.13.0' );
 
 require_once get_template_directory() . '/inc/template-tags.php';
 require_once get_template_directory() . '/inc/customizer.php';
@@ -84,7 +84,7 @@ add_action(
 		if ( is_admin() || ! $query->is_main_query() || ! function_exists( 'bde_query_events' ) ) {
 			return;
 		}
-		if ( ! $query->is_post_type_archive( 'bd_event' ) && ! $query->is_tax( 'bd_event_type' ) ) {
+		if ( ! $query->is_post_type_archive( 'bd_event' ) && ! $query->is_tax( array( 'bd_event_type', 'bd_event_group' ) ) ) {
 			return;
 		}
 		$past = 'past' === $query->get( 'when' );
@@ -146,6 +146,35 @@ add_filter(
 );
 
 /**
+ * Once: the Benefits page ended on a bare row of buttons. Wrap it in a "Call to action" banner
+ * with a headline, like the other pages. Only when the page still ends with those exact buttons.
+ */
+add_action(
+	'admin_init',
+	function () {
+		if ( get_option( 'bdc_benefits_cta' ) || ! current_user_can( 'edit_pages' ) ) {
+			return;
+		}
+		update_option( 'bdc_benefits_cta', 1 );
+		$page = get_page_by_path( 'benefits' );
+		if ( ! $page || ! preg_match( '#(<!-- wp:buttons -->\s*<div class="wp-block-buttons">(?:(?!<!-- wp:buttons).)*?Find an event(?:(?!<!-- wp:buttons).)*?Partner with us.*?<!-- /wp:buttons -->)\s*$#s', $page->post_content, $m ) ) {
+			return;
+		}
+		$banner = "<!-- wp:group {\"align\":\"wide\",\"className\":\"is-style-cta\",\"layout\":{\"type\":\"constrained\"}} -->\n"
+			. "<div class=\"wp-block-group alignwide is-style-cta\"><!-- wp:paragraph {\"className\":\"is-style-eyebrow\"} -->\n<p class=\"is-style-eyebrow\">" . esc_html__( 'Take your seat', 'bdconf' ) . "</p>\n<!-- /wp:paragraph -->\n\n"
+			. "<!-- wp:heading {\"className\":\"is-style-display\"} -->\n<h2 class=\"wp-block-heading is-style-display\">" . wp_kses_post( __( 'Be in the room where <em>decisions are made.</em>', 'bdconf' ) ) . "</h2>\n<!-- /wp:heading -->\n\n"
+			. "<!-- wp:paragraph {\"className\":\"is-style-lead\"} -->\n<p class=\"is-style-lead\">" . esc_html__( 'Join business leaders at our next conference, or partner with us to put your brand at the centre of the conversation.', 'bdconf' ) . "</p>\n<!-- /wp:paragraph -->\n\n"
+			. $m[1] . "</div>\n<!-- /wp:group -->";
+		wp_update_post(
+			array(
+				'ID'           => $page->ID,
+				'post_content' => wp_slash( substr_replace( $page->post_content, $banner, strrpos( $page->post_content, $m[1] ), strlen( $m[1] ) ) ),
+			)
+		);
+	}
+);
+
+/**
  * Block style variations the page designs are built from; editors pick them in the Styles panel.
  */
 add_action(
@@ -157,6 +186,7 @@ add_action(
 				'section-ink'   => __( 'Dark section', 'bdconf' ),
 				'section-plain' => __( 'Plain section', 'bdconf' ),
 				'card'          => __( 'Card', 'bdconf' ),
+				'cta'           => __( 'Call to action', 'bdconf' ),
 			),
 			'core/columns'    => array(
 				'cards'    => __( 'Cards', 'bdconf' ),

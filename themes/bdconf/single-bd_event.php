@@ -70,12 +70,6 @@ while ( have_posts() ) :
 								<dd><?php echo esc_html( bde_location( $event_id ) ); ?></dd>
 							</div>
 						<?php endif; ?>
-						<?php if ( $event['price'] ) : ?>
-							<div>
-								<dt><?php echo bdc_icon( 'ticket' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'Admission', 'bdconf' ); ?></dt>
-								<dd><?php echo esc_html( $event['price'] ); ?></dd>
-							</div>
-						<?php endif; ?>
 					</dl>
 
 					<div class="event-hero__actions">
@@ -114,10 +108,49 @@ while ( have_posts() ) :
 
 		<div class="container event-layout">
 			<div class="event-main">
-				<?php if ( trim( get_the_content() ) ) : ?>
-					<section class="event-section">
-						<h2 class="event-section__title"><?php esc_html_e( 'About this event', 'bdconf' ); ?></h2>
-						<div class="prose"><?php the_content(); ?></div>
+				<?php
+				$about = trim( get_the_content() ) ? bdc_event_about( apply_filters( 'the_content', get_the_content() ) ) : null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core filter.
+				if ( $about && ( $about['body'] || $about['headline'] ) ) :
+					?>
+					<section class="about" aria-labelledby="about-title">
+						<span class="about__glow" aria-hidden="true"></span>
+						<header class="about__head">
+							<span class="about__icon" aria-hidden="true">
+								<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg>
+							</span>
+							<div>
+								<p class="about__kicker"><?php esc_html_e( 'The event', 'bdconf' ); ?></p>
+								<h2 class="about__title" id="about-title"><?php esc_html_e( 'About this event', 'bdconf' ); ?></h2>
+							</div>
+							<?php if ( $about['invite'] ) : ?>
+								<span class="about__badge">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>
+									<?php esc_html_e( 'Invite only', 'bdconf' ); ?>
+								</span>
+							<?php endif; ?>
+						</header>
+
+						<?php if ( $about['label'] || $about['headline'] ) : ?>
+							<div class="about__callout">
+								<?php if ( $about['label'] ) : ?>
+									<span class="about__label"><?php echo esc_html( $about['label'] ); ?></span>
+								<?php endif; ?>
+								<?php if ( $about['headline'] ) : ?>
+									<p class="about__headline"><?php echo esc_html( $about['headline'] ); ?></p>
+								<?php endif; ?>
+							</div>
+						<?php endif; ?>
+
+						<?php if ( $about['body'] ) : ?>
+							<div class="prose about__body"><?php echo $about['body']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the_content output. ?></div>
+						<?php endif; ?>
+
+						<?php if ( in_array( $cta['kind'], array( 'form', 'external' ), true ) ) : ?>
+							<footer class="about__foot">
+								<p><strong><?php $about['invite'] ? esc_html_e( 'Ready to request your invitation?', 'bdconf' ) : esc_html_e( 'Ready to join us?', 'bdconf' ); ?></strong> <?php esc_html_e( 'It only takes a minute.', 'bdconf' ); ?></p>
+								<a class="btn btn--accent" href="<?php echo esc_url( $form ? '#register' : $cta['url'] ); ?>"<?php echo ! $form && $cta['external'] ? ' target="_blank" rel="noopener"' : ''; ?>><?php echo esc_html( $cta['label'] ); ?> <?php echo bdc_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+							</footer>
+						<?php endif; ?>
 					</section>
 				<?php endif; ?>
 
@@ -156,9 +189,6 @@ while ( have_posts() ) :
 						<?php endif; ?>
 						<?php if ( $event['city'] ) : ?>
 							<div><dt><?php esc_html_e( 'City', 'bdconf' ); ?></dt><dd><?php echo esc_html( $event['city'] ); ?></dd></div>
-						<?php endif; ?>
-						<?php if ( $event['price'] ) : ?>
-							<div><dt><?php esc_html_e( 'Admission', 'bdconf' ); ?></dt><dd><?php echo esc_html( $event['price'] ); ?></dd></div>
 						<?php endif; ?>
 						<div><dt><?php esc_html_e( 'Status', 'bdconf' ); ?></dt><dd><?php echo esc_html( bde_state_label( $event_id ) ); ?></dd></div>
 					</dl>

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       BD Events
  * Description:       Event manager for BusinessDay Conferences: events with built-in registration forms, automatic closing, organiser dashboard, CSV export, contacts and email campaigns. Developed by <a href="https://www.linkedin.com/in/ifeanyiudebu/">Ifeanyi Chukwu</a>.
- * Version:           1.7.1
+ * Version:           1.11.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Ifeanyi Chukwu
@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BDE_VERSION', '1.7.1' );
+define( 'BDE_VERSION', '1.11.0' );
 define( 'BDE_DB_VERSION', '2' );
 define( 'BDE_FILE', __FILE__ );
 define( 'BDE_DIR', plugin_dir_path( __FILE__ ) );
@@ -22,6 +22,8 @@ require_once BDE_DIR . 'includes/helpers.php';
 require_once BDE_DIR . 'includes/class-bde-install.php';
 require_once BDE_DIR . 'includes/class-bde-events.php';
 require_once BDE_DIR . 'includes/class-bde-forms.php';
+require_once BDE_DIR . 'includes/class-bde-turnstile.php';
+require_once BDE_DIR . 'includes/class-bde-form-style.php';
 require_once BDE_DIR . 'includes/class-bde-form-builder.php';
 require_once BDE_DIR . 'includes/class-bde-contacts.php';
 require_once BDE_DIR . 'includes/class-bde-mail-queue.php';
@@ -61,6 +63,8 @@ add_action(
 		BDE_Install::maybe_upgrade();
 		BDE_Events::init();
 		BDE_Forms::init();
+		BDE_Turnstile::init();
+		BDE_Form_Style::init();
 		BDE_Form_Builder::init();
 		BDE_Contacts::init();
 		BDE_Mail_Queue::init();

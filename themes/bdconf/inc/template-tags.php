@@ -426,3 +426,74 @@ function bdc_event_types( $event_id ) {
 	$terms = get_the_terms( $event_id, 'bd_event_type' );
 	return ( $terms && ! is_wp_error( $terms ) ) ? $terms : array();
 }
+
+/**
+ * How many upcoming (or past) events a group has; 0 = all groups. For the tabs on the Events page.
+ */
+function bdc_group_event_count( $term_id, $view = 'upcoming' ) {
+	$args = array(
+		'post_type'      => 'bd_event',
+		'post_status'    => 'publish',
+		'posts_per_page' => 1,
+		'fields'         => 'ids',
+		'meta_query'     => array(
+			array(
+				'key'     => '_bde_end_ts',
+				'value'   => time(),
+				'compare' => 'past' === $view ? '<' : '>=',
+				'type'    => 'NUMERIC',
+			),
+		),
+	);
+	if ( $term_id ) {
+		$args['tax_query'] = array(
+			array(
+				'taxonomy' => 'bd_event_group',
+				'terms'    => (int) $term_id,
+			),
+		);
+	}
+	return (int) ( new WP_Query( $args ) )->found_posts;
+}
+
+/**
+ * The event description, tidied for the "About this event" card.
+ *
+ * Descriptions are often typed as plain lines ("Note:" / "This is an Invite-Only Event" / …),
+ * which WordPress turns into one paragraph with line breaks. This splits that first paragraph
+ * into real paragraphs and, when it opens with a short "Label:" line, returns the label and the
+ * line after it as a headline, so the card can show them as a callout. Anything else is untouched.
+ *
+ * @return array{label:string, headline:string, body:string, invite:bool}
+ */
+function bdc_event_about( $html ) {
+	$out = array(
+		'label'    => '',
+		'headline' => '',
+		'body'     => '',
+		'invite'   => (bool) preg_match( '/invit(e|ation)[\s-]*only|by invitation/i', wp_strip_all_tags( $html ) ),
+	);
+
+	// Drop empty blocks left by the editor, e.g. <h2></h2> or <p>&nbsp;</p>.
+	$html = preg_replace( '#<(p|h[1-6])[^>]*>(\s|&nbsp;|<br\s*/?>)*</\1>#i', '', $html );
+
+	if ( preg_match( '#^\s*<p>(.*?)</p>#s', $html, $first ) ) {
+		$lines = array_values( array_filter( array_map( 'trim', preg_split( '#<br\s*/?>#i', $first[1] ) ), 'strlen' ) );
+		if ( count( $lines ) > 1 ) {
+			if ( preg_match( '/^([^<:]{2,24}):$/u', wp_strip_all_tags( $lines[0] ), $label ) ) {
+				$out['label'] = trim( $label[1] );
+				array_shift( $lines );
+				$text = wp_strip_all_tags( $lines[0] );
+				if ( $lines && mb_strlen( $text ) <= 70 && ! preg_match( '/[.!?]\s*$/', $text ) ) {
+					$out['headline'] = $text;
+					array_shift( $lines );
+				}
+			}
+			$html = substr_replace( $html, $lines ? '<p>' . implode( "</p>\n<p>", $lines ) . '</p>' : '', strpos( $html, $first[0] ), strlen( $first[0] ) );
+		}
+	}
+
+	$out['body'] = trim( $html );
+	return $out;
+}
+

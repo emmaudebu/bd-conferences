@@ -170,7 +170,7 @@
 					'<button type="button" data-duplicate title="' + esc( t.duplicate ) + '" aria-label="' + esc( t.duplicate ) + '">' + icon( 'copy' ) + '</button>' +
 					'<button type="button" data-remove class="is-danger" title="' + esc( t.delete ) + '" aria-label="' + esc( t.delete ) + '">' + icon( 'trash' ) + '</button>' +
 				'</span>' +
-				'<span class="bdfb-card__chev">' + icon( 'chevron' ) + '</span>';
+				'<button type="button" class="bdfb-card__chev" data-toggle aria-expanded="' + ( i === openIndex ) + '" aria-label="' + esc( i === openIndex ? t.close : t.edit ) + '" title="' + esc( i === openIndex ? t.close : t.edit ) + '">' + icon( 'chevron' ) + '</button>';
 			li.appendChild( head );
 
 			var pv = preview( f );
@@ -360,9 +360,16 @@
 				return;
 			}
 			var i = +item.getAttribute( 'data-index' );
-			if ( event.target.closest( '[data-toggle]' ) ) {
+			// The whole top row (and the preview under a closed field) opens and closes it,
+			// except the drag handle and the small tool buttons.
+			var onHead = event.target.closest( '.bdfb-card__head, .bdfb-card__preview' ) && ! event.target.closest( '[data-drag], .bdfb-card__tools' );
+			if ( event.target.closest( '[data-toggle]' ) || onHead ) {
 				openIndex = openIndex === i ? -1 : i;
 				render();
+				var again = list.querySelector( '.bdfb-card[data-index="' + i + '"] [data-toggle]' );
+				if ( again ) {
+					again.focus( { preventScroll: true } );
+				}
 			} else if ( event.target.closest( '[data-move]' ) ) {
 				var to = i + +event.target.closest( '[data-move]' ).getAttribute( 'data-move' );
 				if ( to >= 0 && to < fields.length ) {

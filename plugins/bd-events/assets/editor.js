@@ -82,7 +82,6 @@
 
 		$( '[data-preview-title]' ).text( $.trim( $( '#title' ).val() ) || cfg.untitled );
 		$( '[data-preview-city]' ).text( $( '#bde_city' ).val() );
-		$( '[data-preview-price]' ).text( $( '#bde_price' ).val() );
 		$( '[data-preview-date] b' ).text( start ? day.format( start ) : '–' );
 		$( '[data-preview-date] i' ).text( start ? month.format( start ) : '' );
 		$( '[data-preview-when]' ).text( start ? range( start, end && end >= start ? end : null ) : cfg.noDate );
@@ -98,7 +97,7 @@
 		}
 	}
 
-	$( '#title, #bde_city, #bde_price, #bde_start, #bde_end' ).on( 'input change', update );
+	$( '#title, #bde_city, #bde_start, #bde_end' ).on( 'input change', update );
 	update();
 
 	/* Summary character counter ------------------------------------------- */
@@ -128,6 +127,40 @@
 	} );
 
 	/* How people register: form, external link or none ------------------ */
+
+	// Registration form: this event's own fields, or a shared form from Forms.
+	( function () {
+		var $box = $( '[data-bde-source]' );
+		if ( ! $box.length ) {
+			return;
+		}
+		var $select = $box.find( '[data-bde-shared-select]' );
+		var esc = function ( s ) {
+			return $( '<div>' ).text( s ).html();
+		};
+		var show = function () {
+			var source = $box.find( 'input[name="bde_form_source"]:checked' ).val();
+			$( '[data-bde-source-pane]' ).each( function () {
+				this.hidden = this.getAttribute( 'data-bde-source-pane' ) !== source;
+			} );
+			var $opt = $select.find( 'option:selected' );
+			if ( ! $opt.length ) {
+				return;
+			}
+			var fields = $opt.data( 'fields' ) || [];
+			var others = parseInt( $opt.data( 'others' ), 10 ) || 0;
+			$box.find( '[data-bde-shared-edit]' ).attr( 'href', $opt.data( 'edit' ) );
+			$box.find( '[data-bde-shared-noemail]' ).prop( 'hidden', String( $opt.data( 'email' ) ) === '1' );
+			$box.find( '[data-bde-shared-note]' ).text(
+				others === 1 ? cfg.sharedOther : others ? cfg.sharedOthers.replace( '%s', others ) : cfg.sharedOnly
+			);
+			$box.find( '[data-bde-shared-fields]' ).html( fields.map( function ( f ) {
+				return '<li>' + esc( f.label ) + ( f.required ? ' <b>*</b>' : '' ) + '</li>';
+			} ).join( '' ) );
+		};
+		$box.on( 'change', 'input[name="bde_form_source"], [data-bde-shared-select]', show );
+		show();
+	}() );
 
 	$( '[data-bde-modes] input' ).on( 'change', function () {
 		var mode = this.value;

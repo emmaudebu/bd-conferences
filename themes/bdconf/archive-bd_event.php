@@ -1,7 +1,7 @@
 <?php
 /**
- * Events archive and event type archives: photo header, timeframe tabs,
- * type filters, search, and the photo cards.
+ * Events archive, plus event type and event group archives: photo header,
+ * timeframe tabs, group tabs, type filters, search, and the photo cards.
  */
 
 get_header();
@@ -21,6 +21,8 @@ $types     = get_terms(
 $keep_view = function ( $url ) use ( $view ) {
 	return 'past' === $view ? add_query_arg( 'when', 'past', $url ) : $url;
 };
+$group     = $term && 'bd_event_group' === $term->taxonomy ? $term : null;
+$groups    = function_exists( 'bde_event_groups' ) ? bde_event_groups() : array();
 ?>
 
 <header class="page-hero<?php echo $hero_img ? ' page-hero--image' : ''; ?>">
@@ -28,10 +30,12 @@ $keep_view = function ( $url ) use ( $view ) {
 		<div class="page-hero__bg"><?php echo wp_get_attachment_image( $hero_img, 'bdc-wide', false, array( 'alt' => '' ) ); ?></div>
 	<?php endif; ?>
 	<div class="container">
-		<p class="kicker kicker--light page-hero__kicker"><?php echo esc_html( $term ? __( 'Event type', 'bdconf' ) : __( 'Events', 'bdconf' ) ); ?></p>
+		<p class="kicker kicker--light page-hero__kicker"><?php echo esc_html( $term && ! $group ? __( 'Event type', 'bdconf' ) : __( 'Events', 'bdconf' ) ); ?></p>
 		<h1 class="page-hero__title">
 			<?php
-			if ( $term ) {
+			if ( $group ) {
+				echo esc_html( 'past' === $view ? sprintf( /* translators: %s: group, e.g. Lagos */ __( 'Past %s events', 'bdconf' ), bde_group_short_name( $group ) ) : $group->name );
+			} elseif ( $term ) {
 				single_term_title();
 			} else {
 				'past' === $view ? esc_html_e( 'Past events', 'bdconf' ) : esc_html_e( 'Upcoming events', 'bdconf' );
@@ -56,10 +60,26 @@ $keep_view = function ( $url ) use ( $view ) {
 
 <section class="section section--first">
 	<div class="container">
+		<?php if ( $groups ) : ?>
+			<nav class="egroups" aria-label="<?php esc_attr_e( 'Event groups', 'bdconf' ); ?>">
+				<a class="egroups__tab<?php echo $group ? '' : ' is-active'; ?>" href="<?php echo esc_url( $keep_view( get_post_type_archive_link( 'bd_event' ) ) ); ?>"<?php echo $group ? '' : ' aria-current="page"'; ?>>
+					<?php esc_html_e( 'All events', 'bdconf' ); ?>
+					<span class="egroups__count"><?php echo esc_html( number_format_i18n( bdc_group_event_count( 0, $view ) ) ); ?></span>
+				</a>
+				<?php foreach ( $groups as $item ) : ?>
+					<?php $count = bdc_group_event_count( $item->term_id, $view ); ?>
+					<a class="egroups__tab<?php echo $group && $group->term_id === $item->term_id ? ' is-active' : ''; ?><?php echo $count ? '' : ' is-empty'; ?>" href="<?php echo esc_url( $keep_view( get_term_link( $item ) ) ); ?>"<?php echo $group && $group->term_id === $item->term_id ? ' aria-current="page"' : ''; ?>>
+						<?php echo esc_html( bde_group_short_name( $item ) ); ?>
+						<span class="egroups__count"><?php echo esc_html( number_format_i18n( $count ) ); ?></span>
+					</a>
+				<?php endforeach; ?>
+			</nav>
+		<?php endif; ?>
+
 		<div class="events-toolbar">
 			<?php if ( $types && ! is_wp_error( $types ) ) : ?>
 				<nav class="chips" aria-label="<?php esc_attr_e( 'Event types', 'bdconf' ); ?>">
-					<a class="chip<?php echo $term ? '' : ' is-active'; ?>" href="<?php echo esc_url( $keep_view( get_post_type_archive_link( 'bd_event' ) ) ); ?>"><?php esc_html_e( 'All', 'bdconf' ); ?></a>
+					<a class="chip<?php echo $term && ! $group ? '' : ' is-active'; ?>" href="<?php echo esc_url( $keep_view( get_post_type_archive_link( 'bd_event' ) ) ); ?>"><?php esc_html_e( 'All', 'bdconf' ); ?></a>
 					<?php foreach ( $types as $type ) : ?>
 						<a class="chip<?php echo $term && $term->term_id === $type->term_id ? ' is-active' : ''; ?>" href="<?php echo esc_url( $keep_view( get_term_link( $type ) ) ); ?>"><?php echo esc_html( $type->name ); ?></a>
 					<?php endforeach; ?>
@@ -108,6 +128,10 @@ $keep_view = function ( $url ) use ( $view ) {
 					<?php
 					if ( '' !== $search ) {
 						esc_html_e( 'No events match your search. Try another word, or browse all events.', 'bdconf' );
+					} elseif ( $group ) {
+						'past' === $view
+							? esc_html_e( 'No past events in this group yet.', 'bdconf' )
+							: esc_html_e( 'No upcoming events in this group right now. New dates are announced regularly.', 'bdconf' );
 					} elseif ( 'past' === $view ) {
 						esc_html_e( 'No past events to show yet.', 'bdconf' );
 					} else {

@@ -879,7 +879,7 @@ body.bde-editor-screen #poststuff .bde-card__title {
 .bde-mini__foot {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-end;
 	margin-top: 12px !important;
 	padding-top: 12px;
 	border-top: 1px dashed var(--bde-line);
@@ -1175,4 +1175,99 @@ body.bde-editor-screen #poststuff .bde-subhead {
 	.bde-row {
 		grid-template-columns: 1fr;
 	}
+}
+
+/* Registration form source: own fields or a shared form from Forms. */
+.bde-source {
+	margin-bottom: 18px;
+}
+
+.bde-source__switch {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.bde-source__switch .bde-chip input:disabled + span {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.bde-source__new {
+	color: var(--bde-accent);
+	font-size: 13px;
+	font-weight: 700;
+	text-decoration: none;
+}
+
+.bde-source__new:hover {
+	text-decoration: underline;
+}
+
+.bde-source__shared {
+	margin-top: 14px;
+	padding: 16px 18px;
+	border: 1.5px solid var(--bde-line);
+	border-radius: 16px;
+	background: var(--bde-soft);
+}
+
+.bde-source__pick {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 12px;
+}
+
+.bde-source__pick label {
+	width: 100%;
+	color: var(--bde-ink);
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.bde-source__pick select {
+	flex: 1 1 260px;
+	min-width: 0;
+	max-width: 420px;
+}
+
+.bde-source__note {
+	margin: 12px 0 0 !important;
+	color: var(--bde-muted);
+	font-size: 13px;
+}
+
+.bde-source__warn {
+	margin: 12px 0 0 !important;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: #fff6e8;
+	color: #6b4100;
+	font-size: 13px;
+}
+
+.bde-source__fields {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 12px 0 0 !important;
+	padding: 0 !important;
+	list-style: none;
+}
+
+.bde-source__fields li {
+	margin: 0;
+	padding: 6px 11px;
+	border: 1px solid var(--bde-line);
+	border-radius: 999px;
+	background: #fff;
+	color: var(--bde-ink);
+	font-size: 12.5px;
+	font-weight: 600;
+}
+
+.bde-source__fields b {
+	color: var(--bde-accent);
 }

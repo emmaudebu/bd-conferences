@@ -7,7 +7,44 @@ defined( 'ABSPATH' ) || exit;
 
 const BDE_POST_TYPE = 'bd_event';
 const BDE_TAXONOMY  = 'bd_event_type';
+const BDE_GROUP_TAX = 'bd_event_group';
 const BDE_ROLE      = 'bd_organiser';
+
+/**
+ * Event groups (Lagos A-List, Lagos, Abuja, South East) in their set order.
+ *
+ * @return WP_Term[]
+ */
+function bde_event_groups() {
+	$terms = get_terms(
+		array(
+			'taxonomy'   => BDE_GROUP_TAX,
+			'hide_empty' => false,
+		)
+	);
+	if ( is_wp_error( $terms ) ) {
+		return array();
+	}
+	usort(
+		$terms,
+		function ( $a, $b ) {
+			return ( (int) get_term_meta( $a->term_id, 'bde_order', true ) <=> (int) get_term_meta( $b->term_id, 'bde_order', true ) ) ?: strcasecmp( $a->name, $b->name );
+		}
+	);
+	return $terms;
+}
+
+/** The group an event belongs to, or null. */
+function bde_event_group( $event_id ) {
+	$terms = get_the_terms( $event_id, BDE_GROUP_TAX );
+	return $terms && ! is_wp_error( $terms ) ? $terms[0] : null;
+}
+
+/** "Lagos A-List Events" → "Lagos A-List", for tabs and badges. */
+function bde_group_short_name( $term ) {
+	$short = trim( preg_replace( '/\s+events$/i', '', $term->name ) );
+	return '' !== $short ? $short : $term->name;
+}
 
 /**
  * Old link table between Fluent Forms entries and events; only read by the importer now.
@@ -65,7 +102,6 @@ function bde_get_event( $event_id ) {
 		'end'          => (int) get_post_meta( $event_id, '_bde_end_ts', true ),
 		'venue'        => (string) get_post_meta( $event_id, '_bde_venue', true ),
 		'city'         => (string) get_post_meta( $event_id, '_bde_city', true ),
-		'price'        => (string) get_post_meta( $event_id, '_bde_price', true ),
 		'has_form'     => bde_event_has_form( $event_id ),
 		'external_url' => (string) get_post_meta( $event_id, '_bde_external_url', true ),
 		'featured'     => (bool) get_post_meta( $event_id, '_bde_featured', true ),
@@ -267,8 +303,46 @@ function bde_next_event_id() {
  * @return array[]
  */
 function bde_event_fields( $event_id ) {
+	$shared = bde_event_shared_form( $event_id );
+	return $shared ? BDE_Forms::form_fields( $shared ) : bde_event_own_fields( $event_id );
+}
+
+/**
+ * The fields built on the event itself (used when it has no shared form).
+ */
+function bde_event_own_fields( $event_id ) {
 	$fields = json_decode( (string) get_post_meta( $event_id, '_bde_fields', true ), true );
 	return is_array( $fields ) ? $fields : array();
+}
+
+/**
+ * The saved form (Forms) this event takes its fields from, or 0 when it has its own.
+ * A shared form that was deleted or binned falls back to the event's own fields.
+ */
+function bde_event_shared_form( $event_id ) {
+	$form_id = (int) get_post_meta( $event_id, '_bde_shared_form', true );
+	if ( ! $form_id || BDE_Forms::POST_TYPE !== get_post_type( $form_id ) || in_array( get_post_status( $form_id ), array( 'trash', 'auto-draft' ), true ) ) {
+		return 0;
+	}
+	return $form_id;
+}
+
+/**
+ * Events that use a saved form as their shared registration form.
+ *
+ * @return int[]
+ */
+function bde_events_using_form( $form_id ) {
+	return get_posts(
+		array(
+			'post_type'   => BDE_POST_TYPE,
+			'post_status' => array( 'publish', 'future', 'draft', 'pending', 'private' ),
+			'numberposts' => -1,
+			'fields'      => 'ids',
+			'meta_key'    => '_bde_shared_form', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_key
+			'meta_value'  => (int) $form_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_value
+		)
+	);
 }
 
 /**

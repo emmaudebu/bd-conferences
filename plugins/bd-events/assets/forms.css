@@ -7,6 +7,17 @@
 	--f-muted: #646a77;
 	--f-accent: #c8102e;
 	--f-accent-dark: #9e0b23;
+	/* Spacing and borders; Forms → Form style can change these for every form. */
+	--bdf-row-gap: 18px;
+	--bdf-col-gap: 16px;
+	--bdf-label-gap: 8px;
+	--bdf-height: 52px;
+	--bdf-pad-y: 13px;
+	--bdf-pad-x: 16px;
+	--bdf-actions-gap: 24px;
+	--bdf-border: 1.5px;
+	--bdf-radius: 14px;
+	--bdf-bg: #fff;
 	position: relative;
 	color: var(--f-ink);
 	font-family: inherit;
@@ -35,7 +46,7 @@
 .bdf-grid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 18px 16px;
+	gap: var(--bdf-row-gap) var(--bdf-col-gap);
 }
 
 .bdf-field {
@@ -70,7 +81,7 @@
 
 .bdf-label {
 	display: block;
-	margin: 0 0 8px;
+	margin: 0 0 var(--bdf-label-gap);
 	padding: 0;
 	color: var(--f-ink);
 	font-size: 14px;
@@ -85,12 +96,12 @@
 .bdf-input {
 	display: block;
 	width: 100%;
-	min-height: 52px;
+	min-height: var(--bdf-height);
 	margin: 0;
-	padding: 13px 16px;
-	border: 1.5px solid var(--f-line);
-	border-radius: 14px;
-	background: #fff;
+	padding: var(--bdf-pad-y) var(--bdf-pad-x);
+	border: var(--bdf-border) solid var(--f-line);
+	border-radius: var(--bdf-radius);
+	background: var(--bdf-bg);
 	color: var(--f-ink);
 	font: inherit;
 	font-size: 16px;
@@ -108,9 +119,9 @@
 	align-items: center;
 	gap: 14px;
 	min-height: 76px;
-	padding: 14px 16px;
-	border: 1.5px dashed #d3c9b6;
-	border-radius: 14px;
+	padding: 14px var(--bdf-pad-x);
+	border: max(var(--bdf-border), 1px) dashed #d3c9b6;
+	border-radius: var(--bdf-radius);
 	background: var(--f-soft);
 	cursor: pointer;
 	transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
@@ -275,9 +286,9 @@ textarea.bdf-input {
 	align-items: center;
 	gap: 8px;
 	padding: 10px 16px 10px 12px;
-	border: 1.5px solid var(--f-line);
+	border: var(--bdf-border) solid var(--f-line);
 	border-radius: 999px;
-	background: #fff;
+	background: var(--bdf-bg);
 	font-size: 15px;
 	font-weight: 600;
 	transition: border-color 0.2s, background 0.2s, color 0.2s;
@@ -411,7 +422,7 @@ textarea.bdf-input {
 /* Submit */
 
 .bdf-actions {
-	margin-top: 24px;
+	margin-top: var(--bdf-actions-gap);
 }
 
 .bdf-submit {
@@ -583,4 +594,15 @@ textarea.bdf-input {
 	.bdf-error {
 		animation: none;
 	}
+}
+
+/* Cloudflare Turnstile: usually invisible; when it does need a click it sits above the button. */
+.bdf-turnstile:not(:empty) {
+	margin-top: 18px;
+}
+
+/* Newsletter forms put the email box and button on one line; the check goes underneath. */
+.bdf--newsletter > .bdf-turnstile {
+	grid-column: 1 / -1;
+	order: 10;
 }

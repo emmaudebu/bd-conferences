@@ -63,9 +63,6 @@ $star     = '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
 				<?php endif; ?>
 			</ul>
 			<div class="ecard__actions">
-				<?php if ( $event['price'] ) : ?>
-					<span class="ecard__price"><?php echo esc_html( $event['price'] ); ?></span>
-				<?php endif; ?>
 				<span class="ecard__btn ecard__btn--light"><?php echo esc_html( $cta ); ?></span>
 			</div>
 		</div>
@@ -102,9 +99,6 @@ $star     = '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
 			</ul>
 
 			<div class="ecard__chips">
-				<?php if ( $event['price'] ) : ?>
-					<span class="ecard__chip"><?php echo esc_html( $event['price'] ); ?></span>
-				<?php endif; ?>
 				<span class="ecard__chip"><?php echo esc_html( bdc_when_label( $event_id ) ); ?></span>
 				<?php if ( count( $types ) > 1 ) : ?>
 					<span class="ecard__chip">+<?php echo (int) ( count( $types ) - 1 ); ?></span>

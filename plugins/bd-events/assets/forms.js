@@ -124,6 +124,13 @@
 			if ( busy ) {
 				return;
 			}
+			// Cloudflare Turnstile still working out that this is a person.
+			var human = form.querySelector( '.cf-turnstile' );
+			var token = form.querySelector( '[name="bdf_turnstile"]' );
+			if ( human && window.turnstile && ( ! token || ! token.value ) ) {
+				showErrors( 'One moment: we’re checking you’re not a robot. Send the form again in a second.' );
+				return;
+			}
 			busy = true;
 			clearErrors();
 			form.classList.add( 'is-sending' );
@@ -159,6 +166,10 @@
 					busy = false;
 					form.classList.remove( 'is-sending' );
 					button.disabled = false;
+					// Each Turnstile pass works once; get a fresh one for the next try.
+					if ( human && window.turnstile ) {
+						window.turnstile.reset( human );
+					}
 				} );
 		} );
 	} );

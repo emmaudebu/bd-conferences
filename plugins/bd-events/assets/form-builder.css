@@ -293,7 +293,7 @@
 .bdfb-card__tools {
 	position: absolute;
 	top: 8px;
-	right: 34px;
+	right: 44px;
 	z-index: 1;
 	display: flex;
 	gap: 2px;
@@ -339,14 +339,48 @@
 	color: var(--b-accent);
 }
 
+.bdfb-card__head,
+.bdfb-card__preview {
+	cursor: pointer;
+}
+
+.bdfb-card__head [data-drag] {
+	cursor: grab;
+}
+
+/* Open / close: a proper button with a comfortable target. */
 .bdfb-card__chev {
 	display: grid;
+	flex: none;
 	place-items: center;
+	width: 38px;
+	height: 38px;
+	margin: -4px -6px -4px 0;
+	padding: 0;
+	border: 0;
+	border-radius: 12px;
+	background: none;
 	color: var(--b-muted);
+	cursor: pointer;
+	transition: background 0.15s, color 0.15s;
+}
+
+.bdfb-card__chev svg {
 	transition: transform 0.2s;
 }
 
-.bdfb-card.is-open .bdfb-card__chev {
+.bdfb-card__head:hover .bdfb-card__chev,
+.bdfb-card__chev:focus-visible {
+	background: var(--b-paper);
+	color: var(--b-ink);
+}
+
+.bdfb-card__chev:focus-visible {
+	outline: 2px solid var(--b-accent);
+	outline-offset: 1px;
+}
+
+.bdfb-card.is-open .bdfb-card__chev svg {
 	transform: rotate(90deg);
 }
 
@@ -859,4 +893,22 @@ body.post-type-bd_form #poststuff .bdfs-card__head h2,
 
 .bde-file-link {
 	font-weight: 600;
+}
+
+/* Forms → Edit: "Used by events" box. */
+.bdf-shared-note {
+	color: #646a77;
+}
+
+.bdf-shared-list {
+	margin: 0;
+}
+
+.bdf-shared-list li {
+	display: grid;
+	margin-bottom: 8px;
+}
+
+.bdf-shared-list small {
+	color: #646a77;
 }

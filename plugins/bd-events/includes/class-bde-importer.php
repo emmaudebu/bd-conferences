@@ -45,7 +45,7 @@ class BDE_Importer {
 		}
 		/* translators: %d: number of events */
 		echo '<p>' . esc_html( sprintf( __( '%d events from the old Evacon theme have not been imported yet.', 'bd-events' ), count( $pending ) ) ) . '</p>';
-		echo '<p>' . esc_html__( 'Title, description, featured image, dates, location, price and ticket link are copied. The original events are not changed or deleted.', 'bd-events' ) . '</p>';
+		echo '<p>' . esc_html__( 'Title, description, featured image, dates, location and ticket link are copied. The original events are not changed or deleted.', 'bd-events' ) . '</p>';
 		if ( $pending ) {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 			echo '<input type="hidden" name="action" value="bde_import_evacon">';
@@ -105,7 +105,6 @@ class BDE_Importer {
 			update_post_meta( $new_id, '_bde_start_ts', $start );
 			update_post_meta( $new_id, '_bde_end_ts', $end );
 			update_post_meta( $new_id, '_bde_city', sanitize_text_field( get_post_meta( $old_id, 'evacon_event_location', true ) ) );
-			update_post_meta( $new_id, '_bde_price', sanitize_text_field( get_post_meta( $old_id, 'evacon_event_price', true ) ) );
 			update_post_meta( $new_id, '_bde_external_url', esc_url_raw( get_post_meta( $old_id, 'evacon_event_buy_link', true ) ) );
 
 			$thumb = get_post_thumbnail_id( $old_id );

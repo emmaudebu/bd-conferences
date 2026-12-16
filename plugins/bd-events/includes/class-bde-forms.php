@@ -53,6 +53,10 @@ class BDE_Forms {
 
 	public static function register_assets() {
 		wp_register_style( 'bde-forms', BDE_URL . 'assets/forms.css', array(), BDE_VERSION );
+		// Spacing and borders chosen under Forms → Form style.
+		if ( ! is_admin() && BDE_Form_Style::css() ) {
+			wp_add_inline_style( 'bde-forms', BDE_Form_Style::css() );
+		}
 		wp_register_script( 'bde-forms', BDE_URL . 'assets/forms.js', array(), BDE_VERSION, true );
 	}
 
@@ -321,6 +325,8 @@ class BDE_Forms {
 			</div>
 
 			<p class="bdf-notice bdf-notice--error" data-bdf-error role="alert" hidden></p>
+
+			<?php echo BDE_Turnstile::on_forms() ? BDE_Turnstile::widget( $args['context'] ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in widget(). ?>
 
 			<div class="bdf-actions">
 				<button type="submit" class="bdf-submit" data-bdf-submit>
@@ -662,6 +668,10 @@ class BDE_Forms {
 		}
 		if ( self::rate_limited() ) {
 			return $fail( __( 'Too many submissions from your connection. Please try again in a few minutes.', 'bd-events' ) );
+		}
+		$human = BDE_Turnstile::check_form( $post );
+		if ( '' !== $human ) {
+			return $fail( $human );
 		}
 
 		$context = isset( $post['bdf_context'] ) && 'event' === $post['bdf_context'] ? 'event' : 'form';

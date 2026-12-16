@@ -9,6 +9,7 @@ class BDE_Events {
 
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register' ) );
+		add_action( 'init', array( __CLASS__, 'setup_groups' ), 20 );
 		add_action( 'save_post_' . BDE_POST_TYPE, array( __CLASS__, 'save' ), 10, 2 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'admin_assets' ) );
 
@@ -102,6 +103,88 @@ class BDE_Events {
 				'rewrite'           => array( 'slug' => 'event-type' ),
 			)
 		);
+
+		// Where an event belongs: Lagos A-List, Lagos, Abuja, South East. One per event, picked in the event editor.
+		register_taxonomy(
+			BDE_GROUP_TAX,
+			BDE_POST_TYPE,
+			array(
+				'labels'            => array(
+					'name'          => __( 'Event Groups', 'bd-events' ),
+					'singular_name' => __( 'Event Group', 'bd-events' ),
+					'menu_name'     => __( 'Groups', 'bd-events' ),
+					'all_items'     => __( 'All groups', 'bd-events' ),
+					'edit_item'     => __( 'Edit group', 'bd-events' ),
+					'add_new_item'  => __( 'Add group', 'bd-events' ),
+				),
+				'hierarchical'      => true,
+				'show_in_rest'      => true,
+				'show_admin_column' => true,
+				'meta_box_cb'       => false,
+				'rewrite'           => array(
+					'slug'       => 'events/group',
+					'with_front' => false,
+				),
+			)
+		);
+	}
+
+	/**
+	 * Once: create the four groups, then file existing events by their city
+	 * (Abuja → Abuja, South East cities → South East, the rest → Lagos). A-List is picked by hand.
+	 */
+	public static function setup_groups() {
+		if ( '1' === get_option( 'bde_groups_version' ) ) {
+			return;
+		}
+		update_option( 'bde_groups_version', '1' );
+
+		$ids = array();
+		foreach ( array(
+			'lagos-a-list' => __( 'Lagos A-List Events', 'bd-events' ),
+			'lagos'        => __( 'Lagos Events', 'bd-events' ),
+			'abuja'        => __( 'Abuja Events', 'bd-events' ),
+			'south-east'   => __( 'South East Events', 'bd-events' ),
+		) as $slug => $name ) {
+			$term = term_exists( $slug, BDE_GROUP_TAX );
+			if ( ! $term ) {
+				$term = wp_insert_term( $name, BDE_GROUP_TAX, array( 'slug' => $slug ) );
+			}
+			if ( ! is_wp_error( $term ) ) {
+				$ids[ $slug ] = (int) $term['term_id'];
+				update_term_meta( $ids[ $slug ], 'bde_order', count( $ids ) );
+			}
+		}
+
+		$events = get_posts(
+			array(
+				'post_type'   => BDE_POST_TYPE,
+				'post_status' => array( 'publish', 'future', 'draft', 'pending', 'private' ),
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			)
+		);
+		foreach ( $events as $event_id ) {
+			if ( bde_event_group( $event_id ) ) {
+				continue;
+			}
+			$place = strtolower( get_post_meta( $event_id, '_bde_venue', true ) . ' ' . get_post_meta( $event_id, '_bde_city', true ) );
+			if ( '' === trim( $place ) ) {
+				continue;
+			}
+			if ( false !== strpos( $place, 'abuja' ) ) {
+				$slug = 'abuja';
+			} elseif ( preg_match( '/enugu|owerri|onitsha|awka|nnewi|\baba\b|umuahia|abakaliki|anambra|\bimo\b|abia|ebonyi|south[\s-]*east/', $place ) ) {
+				$slug = 'south-east';
+			} else {
+				$slug = 'lagos';
+			}
+			if ( isset( $ids[ $slug ] ) ) {
+				wp_set_object_terms( $event_id, $ids[ $slug ], BDE_GROUP_TAX );
+			}
+		}
+
+		flush_rewrite_rules();
 	}
 
 	public static function admin_assets( $hook ) {
@@ -128,7 +211,7 @@ class BDE_Events {
 		update_post_meta( $post_id, '_bde_start_ts', $start );
 		update_post_meta( $post_id, '_bde_end_ts', $end );
 
-		foreach ( array( 'venue', 'city', 'price' ) as $key ) {
+		foreach ( array( 'venue', 'city' ) as $key ) {
 			update_post_meta( $post_id, '_bde_' . $key, isset( $_POST[ 'bde_' . $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ 'bde_' . $key ] ) ) : '' );
 		}
 		update_post_meta( $post_id, '_bde_external_url', isset( $_POST['bde_external_url'] ) ? esc_url_raw( wp_unslash( $_POST['bde_external_url'] ) ) : '' );
@@ -136,6 +219,14 @@ class BDE_Events {
 		if ( isset( $_POST['bde_reg_mode'] ) ) {
 			$mode = sanitize_key( wp_unslash( $_POST['bde_reg_mode'] ) );
 			update_post_meta( $post_id, '_bde_reg_mode', in_array( $mode, array( 'form', 'external', 'none' ), true ) ? $mode : 'form' );
+		}
+		if ( isset( $_POST['bde_form_source'] ) ) {
+			$shared = 'shared' === $_POST['bde_form_source'] && isset( $_POST['bde_shared_form'] ) ? absint( $_POST['bde_shared_form'] ) : 0;
+			if ( $shared && BDE_Forms::POST_TYPE === get_post_type( $shared ) ) {
+				update_post_meta( $post_id, '_bde_shared_form', $shared );
+			} else {
+				delete_post_meta( $post_id, '_bde_shared_form' );
+			}
 		}
 		if ( ! empty( $_POST['bde_fields_present'] ) ) {
 			$fields = BDE_Forms::sanitize_fields( isset( $_POST['bde_fields'] ) ? wp_unslash( $_POST['bde_fields'] ) : '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_fields().
@@ -170,6 +261,13 @@ class BDE_Events {
 			update_post_meta( $post_id, '_bde_autoreply_format', isset( $_POST['bde_autoreply_format'] ) && 'html' === $_POST['bde_autoreply_format'] ? 'html' : 'visual' );
 			update_post_meta( $post_id, '_bde_autoreply_message', isset( $_POST['bde_autoreply_message'] ) ? wp_kses_post( wp_unslash( $_POST['bde_autoreply_message'] ) ) : '' );
 			update_post_meta( $post_id, '_bde_autoreply_html', isset( $_POST['bde_autoreply_html'] ) ? BDE_Mailer::sanitize_html( wp_unslash( $_POST['bde_autoreply_html'] ) ) : '' );
+		}
+
+		// Event group: one choice, or none.
+		if ( isset( $_POST['bde_group_present'] ) ) {
+			$group = isset( $_POST['bde_group'] ) ? absint( $_POST['bde_group'] ) : 0;
+			$valid = $group && term_exists( $group, BDE_GROUP_TAX );
+			wp_set_object_terms( $post_id, $valid ? array( $group ) : array(), BDE_GROUP_TAX );
 		}
 
 		// "+ New type" field on the event screen.

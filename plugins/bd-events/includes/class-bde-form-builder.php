@@ -80,6 +80,7 @@ class BDE_Form_Builder {
 					'duplicate'   => __( 'Duplicate', 'bd-events' ),
 					'delete'      => __( 'Remove', 'bd-events' ),
 					'edit'        => __( 'Edit field', 'bd-events' ),
+					'close'       => __( 'Close field', 'bd-events' ),
 					'noEmail'     => __( 'Add an Email field so registrants get their confirmation and can be emailed later.', 'bd-events' ),
 					'option'      => __( 'Option', 'bd-events' ),
 					'accept'      => __( 'Accepted files', 'bd-events' ),
@@ -161,6 +162,7 @@ class BDE_Form_Builder {
 	public static function meta_boxes() {
 		remove_meta_box( 'slugdiv', BDE_Forms::POST_TYPE, 'normal' );
 		add_meta_box( 'bdf-use', __( 'Use this form', 'bd-events' ), array( __CLASS__, 'use_box' ), BDE_Forms::POST_TYPE, 'side', 'high' );
+		add_meta_box( 'bdf-events', __( 'Used by events', 'bd-events' ), array( __CLASS__, 'events_box' ), BDE_Forms::POST_TYPE, 'side', 'high' );
 	}
 
 	public static function use_box( $post ) {
@@ -176,17 +178,55 @@ class BDE_Form_Builder {
 		<?php
 	}
 
+	/**
+	 * Events that take their registration fields from this form.
+	 */
+	public static function events_box( $post ) {
+		$events = 'auto-draft' === $post->post_status ? array() : bde_events_using_form( $post->ID );
+		if ( ! $events ) {
+			echo '<p>' . esc_html__( 'No events use this form yet. In an event’s Registration section, choose “A shared form” and pick this one.', 'bd-events' ) . '</p>';
+			return;
+		}
+		?>
+		<p class="bdf-shared-note">
+			<?php
+			echo esc_html(
+				sprintf(
+					/* translators: %s: number of events */
+					_n( 'Changes to the fields apply to %s event. Its registrants stay separate.', 'Changes to the fields apply to these %s events. Each keeps its own registrants.', count( $events ), 'bd-events' ),
+					number_format_i18n( count( $events ) )
+				)
+			);
+			?>
+		</p>
+		<ul class="bdf-shared-list">
+			<?php foreach ( $events as $event_id ) : ?>
+				<li>
+					<a href="<?php echo esc_url( get_edit_post_link( $event_id ) ); ?>"><?php echo esc_html( get_the_title( $event_id ) ); ?></a>
+					<small><?php echo esc_html( sprintf( /* translators: %s: count */ _n( '%s registrant', '%s registrants', bde_count_registrations( $event_id ), 'bd-events' ), number_format_i18n( bde_count_registrations( $event_id ) ) ) ); ?></small>
+				</li>
+			<?php endforeach; ?>
+		</ul>
+		<?php
+	}
+
 	public static function form_screen( $post ) {
 		if ( BDE_Forms::POST_TYPE !== $post->post_type ) {
 			return;
 		}
 		$settings = BDE_Forms::form_settings( $post->ID );
+		$fields   = BDE_Forms::form_fields( $post->ID );
+		if ( 'auto-draft' === $post->post_status && isset( $_GET['bdf_type'] ) && 'event' === $_GET['bdf_type'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$settings['type']   = 'event';
+			$settings['submit'] = __( 'Register now', 'bd-events' );
+			$fields             = $fields ? $fields : BDE_Forms::presets()['basic']['fields'];
+		}
 		wp_nonce_field( 'bdf_save_' . $post->ID, 'bdf_nonce' );
 		?>
 		<div class="bdfs">
 			<section class="bdfs-card">
 				<header class="bdfs-card__head"><span>01</span><div><h2><?php esc_html_e( 'Fields', 'bd-events' ); ?></h2><p><?php esc_html_e( 'What the form asks. Drag to reorder; click a field to edit it.', 'bd-events' ); ?></p></div></header>
-				<?php self::render( BDE_Forms::form_fields( $post->ID ), 'bdf_fields' ); ?>
+				<?php self::render( $fields, 'bdf_fields', 'event' === $settings['type'] ); ?>
 			</section>
 
 			<section class="bdfs-card">
@@ -198,8 +238,9 @@ class BDE_Form_Builder {
 							<option value="general" <?php selected( $settings['type'], 'general' ); ?>><?php esc_html_e( 'General', 'bd-events' ); ?></option>
 							<option value="contact" <?php selected( $settings['type'], 'contact' ); ?>><?php esc_html_e( 'Contact', 'bd-events' ); ?></option>
 							<option value="newsletter" <?php selected( $settings['type'], 'newsletter' ); ?>><?php esc_html_e( 'Newsletter sign-up', 'bd-events' ); ?></option>
+							<option value="event" <?php selected( $settings['type'], 'event' ); ?>><?php esc_html_e( 'Event registration (shared)', 'bd-events' ); ?></option>
 						</select>
-						<small><?php esc_html_e( 'Newsletter sign-ups are added to your newsletter list under Mailing → Contacts.', 'bd-events' ); ?></small>
+						<small><?php esc_html_e( 'Newsletter sign-ups are added to your newsletter list under Mailing → Contacts. Event registration forms can be shared by several events; on events, the thank-you popup and emails come from each event’s own settings.', 'bd-events' ); ?></small>
 					</label>
 					<label class="bdfs-field">
 						<span><?php esc_html_e( 'Button text', 'bd-events' ); ?></span>
@@ -236,7 +277,7 @@ class BDE_Form_Builder {
 			$post_id,
 			'_bdf_settings',
 			array(
-				'type'       => isset( $in['type'] ) && in_array( $in['type'], array( 'general', 'contact', 'newsletter' ), true ) ? $in['type'] : 'general',
+				'type'       => isset( $in['type'] ) && in_array( $in['type'], array( 'general', 'contact', 'newsletter', 'event' ), true ) ? $in['type'] : 'general',
 				'submit'     => isset( $in['submit'] ) && '' !== trim( $in['submit'] ) ? sanitize_text_field( $in['submit'] ) : __( 'Send', 'bd-events' ),
 				'success'    => isset( $in['success'] ) ? sanitize_textarea_field( $in['success'] ) : '',
 				'notify'     => isset( $in['notify'] ) ? implode( ', ', array_filter( array_map( 'sanitize_email', explode( ',', $in['notify'] ) ), 'is_email' ) ) : '',
@@ -261,9 +302,15 @@ class BDE_Form_Builder {
 				'general'    => __( 'General', 'bd-events' ),
 				'contact'    => __( 'Contact', 'bd-events' ),
 				'newsletter' => __( 'Newsletter', 'bd-events' ),
+				'event'      => __( 'Event registration', 'bd-events' ),
 			);
 			$type   = BDE_Forms::form_settings( $post_id )['type'];
 			echo esc_html( isset( $labels[ $type ] ) ? $labels[ $type ] : $type );
+			$used = count( bde_events_using_form( $post_id ) );
+			if ( $used ) {
+				/* translators: %s: number of events */
+				echo '<br><small>' . esc_html( sprintf( _n( 'Shared by %s event', 'Shared by %s events', $used, 'bd-events' ), number_format_i18n( $used ) ) ) . '</small>';
+			}
 		} elseif ( 'bdf_shortcode' === $column ) {
 			echo '<code>[bd_form id="' . (int) $post_id . '"]</code>';
 		} elseif ( 'bdf_entries' === $column ) {
