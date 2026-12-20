@@ -327,6 +327,75 @@
 		window.setInterval( tick, 1000 );
 	}
 
+	// "Date coming soon" board: the flaps shuffle through possible dates, then settle back on "?".
+	var flapboard = document.querySelector( '[data-flapboard]' );
+	if ( flapboard && ! prefersReduced ) {
+		var months = ( flapboard.getAttribute( 'data-months' ) || '' ).split( ',' );
+		var year = parseInt( flapboard.getAttribute( 'data-year' ), 10 );
+		var groups = {};
+		flapboard.querySelectorAll( '[data-flap-group]' ).forEach( function ( group ) {
+			groups[ group.getAttribute( 'data-flap-group' ) ] = group.querySelectorAll( '.flap' );
+		} );
+		var random = function ( max ) {
+			return Math.floor( Math.random() * max );
+		};
+		var setFlap = function ( flap, char ) {
+			var c = flap.firstElementChild;
+			if ( c.textContent === char ) {
+				return;
+			}
+			c.textContent = char;
+			flap.classList.remove( 'is-flip' );
+			void flap.offsetWidth; // restart the flip
+			flap.classList.add( 'is-flip' );
+		};
+		var show = function ( key, text ) {
+			Array.prototype.forEach.call( groups[ key ] || [], function ( flap, i ) {
+				setFlap( flap, text.charAt( i ) );
+			} );
+		};
+		var rest = function () {
+			Object.keys( groups ).forEach( function ( key ) {
+				Array.prototype.forEach.call( groups[ key ], function ( flap, i ) {
+					// A little ripple from left to right as they land.
+					window.setTimeout( function () {
+						setFlap( flap, flap.getAttribute( 'data-rest' ) );
+					}, i * 70 );
+				} );
+			} );
+			flapboard.classList.remove( 'is-searching' );
+		};
+		var search = function () {
+			var steps = 14;
+			flapboard.classList.add( 'is-searching' );
+			var step = function () {
+				var day = 1 + random( 28 );
+				show( 'day', day < 10 ? '0' + day : String( day ) );
+				show( 'month', months[ random( months.length ) ] || '???' );
+				show( 'year', String( year + random( 2 ) ) );
+				if ( --steps > 0 ) {
+					window.setTimeout( step, 90 );
+				} else {
+					window.setTimeout( rest, 260 );
+				}
+			};
+			step();
+		};
+		// Search on arrival, then every few seconds while the board is on screen.
+		var visible = true;
+		if ( 'IntersectionObserver' in window ) {
+			new IntersectionObserver( function ( entries ) {
+				visible = entries[ 0 ].isIntersecting;
+			} ).observe( flapboard );
+		}
+		window.setTimeout( search, 900 );
+		window.setInterval( function () {
+			if ( visible && ! document.hidden ) {
+				search();
+			}
+		}, 5200 );
+	}
+
 	// Numbers band: count up from zero when it scrolls into view.
 	var counters = document.querySelectorAll( '[data-count]' );
 	var reduceMotion = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;

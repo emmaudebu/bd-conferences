@@ -202,12 +202,32 @@ class BDE_Events {
 			return;
 		}
 
-		$start = isset( $_POST['bde_start'] ) ? bde_parse_local_datetime( sanitize_text_field( wp_unslash( $_POST['bde_start'] ) ) ) : 0;
-		$end   = isset( $_POST['bde_end'] ) ? bde_parse_local_datetime( sanitize_text_field( wp_unslash( $_POST['bde_end'] ) ) ) : 0;
-		if ( $start && ( ! $end || $end < $start ) ) {
+		// One day (date + times), several days (start and end) or date coming soon (none yet).
+		$mode  = isset( $_POST['bde_date_mode'] ) ? sanitize_key( wp_unslash( $_POST['bde_date_mode'] ) ) : 'multi';
+		$mode  = in_array( $mode, array( 'single', 'multi', 'tba' ), true ) ? $mode : 'multi';
+		$field = function ( $key ) {
+			return isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above.
+		};
+		$start = 0;
+		$end   = 0;
+		if ( 'single' === $mode && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $field( 'bde_day' ) ) ) {
+			$day   = $field( 'bde_day' );
+			$from  = preg_match( '/^\d{2}:\d{2}$/', $field( 'bde_day_from' ) ) ? $field( 'bde_day_from' ) : '09:00';
+			$start = bde_parse_local_datetime( $day . 'T' . $from );
+			$end   = preg_match( '/^\d{2}:\d{2}$/', $field( 'bde_day_until' ) ) ? bde_parse_local_datetime( $day . 'T' . $field( 'bde_day_until' ) ) : 0;
+		} elseif ( 'multi' === $mode ) {
+			$start = bde_parse_local_datetime( $field( 'bde_start' ) );
+			$end   = bde_parse_local_datetime( $field( 'bde_end' ) );
+		}
+		if ( $start && ( ! $end || $end <= $start ) ) {
 			$end = date_create_immutable( '@' . $start )->setTimezone( wp_timezone() )->setTime( 23, 59, 59 )->getTimestamp();
 		}
+		if ( ! $start ) {
+			$mode = 'tba';
+			$end  = 0;
+		}
 
+		update_post_meta( $post_id, '_bde_date_mode', $mode );
 		update_post_meta( $post_id, '_bde_start_ts', $start );
 		update_post_meta( $post_id, '_bde_end_ts', $end );
 
@@ -239,8 +259,8 @@ class BDE_Events {
 		self::save_flag( $post_id, '_bde_featured', ! empty( $_POST['bde_featured'] ) );
 		self::save_flag( $post_id, '_bde_reg_closed', ! empty( $_POST['bde_reg_closed'] ) );
 
-		// Reopened events (end moved into the future) should be able to close again.
-		if ( $end > time() ) {
+		// Reopened events (end moved into the future, or date coming soon) should be able to close again.
+		if ( ! $end || $end > time() ) {
 			delete_post_meta( $post_id, '_bde_closed_at' );
 		}
 

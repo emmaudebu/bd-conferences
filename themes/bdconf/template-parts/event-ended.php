@@ -70,13 +70,7 @@ $confetti = array(
 				<?php if ( has_post_thumbnail( $event_id ) ) : ?>
 					<?php echo get_the_post_thumbnail( $event_id, 'large', array( 'alt' => '', 'fetchpriority' => 'high', 'sizes' => '(max-width: 640px) 70vw, 360px' ) ); ?>
 				<?php else : ?>
-					<div class="wrap__poster-blank">
-						<?php if ( $event['start'] ) : ?>
-							<strong><?php echo esc_html( wp_date( 'j', $event['start'] ) ); ?></strong>
-							<span><?php echo esc_html( wp_date( 'M Y', $event['start'] ) ); ?></span>
-						<?php endif; ?>
-						<em><?php echo esc_html( $title ); ?></em>
-					</div>
+					<?php echo bdc_event_banner( $event_id, 'poster' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 				<?php endif; ?>
 				<span class="wrap__stamp"><?php $ended ? esc_html_e( 'Ended', 'bdconf' ) : esc_html_e( 'Full', 'bdconf' ); ?></span>
 			</div>

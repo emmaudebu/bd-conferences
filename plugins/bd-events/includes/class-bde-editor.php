@@ -61,9 +61,12 @@ class BDE_Editor {
 				'chooseTitle' => __( 'Choose the event poster', 'bd-events' ),
 				'chooseBtn'   => __( 'Use this image', 'bd-events' ),
 				'untitled'    => __( 'Your event name', 'bd-events' ),
-				'noDate'      => __( 'Date to be confirmed', 'bd-events' ),
+				'noDate'      => __( 'Date coming soon', 'bd-events' ),
 				'endBefore'   => __( 'The end time is before the start time. It will be set to the end of the start day.', 'bd-events' ),
 				'closesAuto'  => __( 'Registration closes automatically when the event ends.', 'bd-events' ),
+				'dayOnly'     => __( 'Registration stays open until the end of the day.', 'bd-events' ),
+				'tba'         => __( 'The event shows “Date coming soon” and stays open for registration. Pick a date here whenever it is fixed.', 'bd-events' ),
+				'pickDate'    => __( 'Pick the date. Without one, the event shows “Date coming soon”.', 'bd-events' ),
 				'sharedOther'  => __( 'Also used by 1 other event. Changing the shared form changes the form on both. Registrants stay separate per event.', 'bd-events' ),
 				/* translators: %s: number of other events */
 				'sharedOthers' => __( 'Also used by %s other events. Changing the shared form changes the form on all of them. Registrants stay separate per event.', 'bd-events' ),
@@ -154,7 +157,7 @@ class BDE_Editor {
 							<div class="bde-mini__body">
 								<p class="bde-mini__kicker" data-preview-city><?php echo esc_html( $e['city'] ); ?></p>
 								<p class="bde-mini__title" data-preview-title><?php echo esc_html( $post->post_title ? $post->post_title : __( 'Your event name', 'bd-events' ) ); ?></p>
-								<p class="bde-mini__meta" data-preview-when><?php echo esc_html( $e['start'] ? bde_format_date_range( $post->ID ) : __( 'Date to be confirmed', 'bd-events' ) ); ?></p>
+								<p class="bde-mini__meta" data-preview-when><?php echo esc_html( $e['start'] ? bde_format_date_range( $post->ID ) : __( 'Date coming soon', 'bd-events' ) ); ?></p>
 								<p class="bde-mini__foot"><span class="bde-mini__cta"><?php esc_html_e( 'Register', 'bd-events' ); ?> →</span></p>
 							</div>
 						</div>
@@ -174,7 +177,7 @@ class BDE_Editor {
 					<section class="bde-card bde-qr-card">
 						<h2 class="bde-card__title"><?php esc_html_e( 'Event QR code', 'bd-events' ); ?></h2>
 						<?php if ( 'publish' === $status ) : ?>
-							<?php echo bde_qr_code( $post->ID ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside the helper. ?>
+							<?php echo bde_qr_code( $post->ID, '', true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside the helper. ?>
 						<?php else : ?>
 							<p class="bde-card__sub"><?php esc_html_e( 'Publish the event to get its QR code. It links to the event page, ready for flyers and banners.', 'bd-events' ); ?></p>
 						<?php endif; ?>
@@ -289,19 +292,55 @@ class BDE_Editor {
 	}
 
 	private static function section_schedule( $e ) {
+		$mode  = bde_date_mode( $e['id'] );
+		$day   = $e['start'] ? wp_date( 'Y-m-d', $e['start'] ) : '';
+		$from  = $e['start'] ? wp_date( 'H:i', $e['start'] ) : '';
+		$until = bde_has_end_time( $e['id'] ) && $day === wp_date( 'Y-m-d', $e['end'] ) ? wp_date( 'H:i', $e['end'] ) : '';
+		$modes = array(
+			'single' => array( __( 'One day', 'bd-events' ), __( 'A date and a start time.', 'bd-events' ), '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor"/>' ),
+			'multi'  => array( __( 'Several days', 'bd-events' ), __( 'A start and an end.', 'bd-events' ), '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 15h10"/>' ),
+			'tba'    => array( __( 'Date coming soon', 'bd-events' ), __( 'Not fixed yet.', 'bd-events' ), '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M10.2 14a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1"/><circle cx="12" cy="19" r=".6" fill="currentColor"/>' ),
+		);
 		?>
 		<section class="bde-card" id="bde-schedule">
 			<?php self::card_head( '02', __( 'Date & time', 'bd-events' ), __( 'When it happens. Registration closes automatically once it ends.', 'bd-events' ) ); ?>
-			<div class="bde-row">
+
+			<div class="bde-modes" role="radiogroup" aria-label="<?php esc_attr_e( 'Kind of date', 'bd-events' ); ?>" data-bde-datemodes>
+				<?php foreach ( $modes as $value => $info ) : ?>
+					<label class="bde-mode<?php echo $mode === $value ? ' is-active' : ''; ?>">
+						<input type="radio" name="bde_date_mode" value="<?php echo esc_attr( $value ); ?>" <?php checked( $mode, $value ); ?>>
+						<span class="bde-mode__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?php echo $info[2]; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed SVG paths. ?></svg></span>
+						<span class="bde-mode__text"><strong><?php echo esc_html( $info[0] ); ?></strong><small><?php echo esc_html( $info[1] ); ?></small></span>
+					</label>
+				<?php endforeach; ?>
+			</div>
+
+			<div class="bde-row bde-row--3" data-bde-date-pane="single" <?php echo 'single' === $mode ? '' : 'hidden'; ?>>
+				<div class="bde-field">
+					<label for="bde_day"><?php esc_html_e( 'Date', 'bd-events' ); ?></label>
+					<input type="date" id="bde_day" name="bde_day" value="<?php echo esc_attr( $day ); ?>">
+				</div>
+				<div class="bde-field">
+					<label for="bde_day_from"><?php esc_html_e( 'Starts at', 'bd-events' ); ?></label>
+					<input type="time" id="bde_day_from" name="bde_day_from" value="<?php echo esc_attr( $from ); ?>">
+				</div>
+				<div class="bde-field">
+					<label for="bde_day_until"><?php esc_html_e( 'Ends at', 'bd-events' ); ?> <span class="bde-hint"><?php esc_html_e( 'Optional', 'bd-events' ); ?></span></label>
+					<input type="time" id="bde_day_until" name="bde_day_until" value="<?php echo esc_attr( $until ); ?>">
+				</div>
+			</div>
+
+			<div class="bde-row" data-bde-date-pane="multi" <?php echo 'multi' === $mode ? '' : 'hidden'; ?>>
 				<div class="bde-field">
 					<label for="bde_start"><?php esc_html_e( 'Starts', 'bd-events' ); ?></label>
-					<input type="datetime-local" id="bde_start" name="bde_start" value="<?php echo esc_attr( bde_local_input_value( $e['start'] ) ); ?>" data-preview="start">
+					<input type="datetime-local" id="bde_start" name="bde_start" value="<?php echo esc_attr( bde_local_input_value( $e['start'] ) ); ?>">
 				</div>
 				<div class="bde-field">
 					<label for="bde_end"><?php esc_html_e( 'Ends', 'bd-events' ); ?></label>
-					<input type="datetime-local" id="bde_end" name="bde_end" value="<?php echo esc_attr( bde_local_input_value( $e['end'] ) ); ?>" data-preview="end">
+					<input type="datetime-local" id="bde_end" name="bde_end" value="<?php echo esc_attr( bde_local_input_value( $e['end'] ) ); ?>">
 				</div>
 			</div>
+
 			<p class="bde-callout" data-bde-schedule>
 				<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
 				<span data-bde-schedule-text><?php esc_html_e( 'Registration closes automatically when the event ends.', 'bd-events' ); ?></span>

@@ -46,7 +46,7 @@ $hero_vars = sprintf(
 			<?php $next = bde_get_event( $next_id ); ?>
 			<aside class="ticket" aria-label="<?php esc_attr_e( 'Next event', 'bdconf' ); ?>">
 				<a class="ticket__media" href="<?php echo esc_url( get_permalink( $next_id ) ); ?>" tabindex="-1" aria-hidden="true">
-					<?php echo get_the_post_thumbnail( $next_id, 'bdc-card' ); ?>
+					<?php echo bdc_event_image( $next_id, 'bdc-card' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 					<span class="ticket__label"><?php esc_html_e( 'Next up', 'bdconf' ); ?></span>
 				</a>
 				<div class="ticket__body">
@@ -59,7 +59,7 @@ $hero_vars = sprintf(
 						<?php endif; ?>
 						<div>
 							<h2 class="ticket__title"><a href="<?php echo esc_url( get_permalink( $next_id ) ); ?>"><?php echo esc_html( get_the_title( $next_id ) ); ?></a></h2>
-							<p class="ticket__where"><?php echo esc_html( implode( ' · ', array_filter( array( bde_format_time_range( $next_id ), bde_location( $next_id ) ) ) ) ); ?></p>
+							<p class="ticket__where"><?php echo esc_html( implode( ' · ', array_filter( array( $next['start'] ? bde_format_time_range( $next_id ) : bde_format_date_range( $next_id ), bde_location( $next_id ) ) ) ) ); ?></p>
 						</div>
 					</div>
 					<?php if ( bdc_mod( 'hero_countdown' ) && $next['start'] > time() ) : ?>

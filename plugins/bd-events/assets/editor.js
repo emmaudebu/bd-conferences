@@ -52,6 +52,7 @@
 	var dayMonth = new Intl.DateTimeFormat( locale, { day: 'numeric', month: 'short' } );
 	var full = new Intl.DateTimeFormat( locale, { day: 'numeric', month: 'short', year: 'numeric' } );
 	var long = new Intl.DateTimeFormat( locale, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' } );
+	var clock = new Intl.DateTimeFormat( locale, { hour: 'numeric', minute: '2-digit' } );
 
 	function parse( value ) {
 		if ( ! value ) {
@@ -74,9 +75,35 @@
 		return full.format( start ) + ' – ' + full.format( end );
 	}
 
+	function dateMode() {
+		return $( '[data-bde-datemodes] input:checked' ).val() || 'multi';
+	}
+
+	/** Start and end as the selected kind of date would save them. */
+	function schedule() {
+		var mode = dateMode();
+		if ( 'tba' === mode ) {
+			return { start: null, end: null };
+		}
+		if ( 'single' === mode ) {
+			var date = $( '#bde_day' ).val();
+			if ( ! date ) {
+				return { start: null, end: null };
+			}
+			var until = $( '#bde_day_until' ).val();
+			return {
+				start: parse( date + 'T' + ( $( '#bde_day_from' ).val() || '09:00' ) ),
+				end: until ? parse( date + 'T' + until ) : null,
+			};
+		}
+		return { start: parse( $( '#bde_start' ).val() ), end: parse( $( '#bde_end' ).val() ) };
+	}
+
 	function update() {
-		var start = parse( $( '#bde_start' ).val() );
-		var end = parse( $( '#bde_end' ).val() );
+		var mode = dateMode();
+		var when = schedule();
+		var start = when.start;
+		var end = when.end;
 		var $callout = $( '[data-bde-schedule]' );
 		var $text = $( '[data-bde-schedule-text]' );
 
@@ -87,17 +114,48 @@
 		$( '[data-preview-when]' ).text( start ? range( start, end && end >= start ? end : null ) : cfg.noDate );
 
 		$callout.removeClass( 'is-warn' );
-		if ( start && end && end < start ) {
+		if ( 'tba' === mode ) {
+			$text.text( cfg.tba );
+		} else if ( ! start ) {
+			$text.text( 'single' === mode ? cfg.pickDate : cfg.closesAuto );
+		} else if ( end && end < start ) {
 			$callout.addClass( 'is-warn' );
 			$text.text( cfg.endBefore );
-		} else if ( start ) {
-			$text.text( long.format( start ) + ( end ? ' → ' + long.format( end ) : '' ) + '. ' + cfg.closesAuto );
+		} else if ( 'single' === mode && ! end ) {
+			$text.text( long.format( start ) + '. ' + cfg.dayOnly );
+		} else if ( 'single' === mode ) {
+			$text.text( long.format( start ) + ' – ' + clock.format( end ) + '. ' + cfg.closesAuto );
 		} else {
-			$text.text( cfg.closesAuto );
+			$text.text( long.format( start ) + ( end ? ' → ' + long.format( end ) : '' ) + '. ' + cfg.closesAuto );
 		}
 	}
 
-	$( '#title, #bde_city, #bde_start, #bde_end' ).on( 'input change', update );
+	$( '#title, #bde_city, #bde_start, #bde_end, #bde_day, #bde_day_from, #bde_day_until' ).on( 'input change', update );
+
+	// Switching between one day and several days carries the date across.
+	var lastMode = dateMode();
+	$( '[data-bde-datemodes] input' ).on( 'change', function () {
+		var mode = this.value;
+		var start = $( '#bde_start' ).val();
+		var date = $( '#bde_day' ).val();
+		if ( 'single' === lastMode && 'multi' === mode && date && ! start ) {
+			$( '#bde_start' ).val( date + 'T' + ( $( '#bde_day_from' ).val() || '09:00' ) );
+			$( '#bde_end' ).val( $( '#bde_day_until' ).val() ? date + 'T' + $( '#bde_day_until' ).val() : '' );
+		} else if ( 'multi' === lastMode && 'single' === mode && start && ! date ) {
+			$( '#bde_day' ).val( start.slice( 0, 10 ) );
+			$( '#bde_day_from' ).val( start.slice( 11, 16 ) );
+		}
+		lastMode = mode;
+
+		$( '[data-bde-datemodes] .bde-mode' ).each( function () {
+			$( this ).toggleClass( 'is-active', $( this ).find( 'input' ).is( ':checked' ) );
+		} );
+		$( '[data-bde-date-pane]' ).each( function () {
+			this.hidden = this.getAttribute( 'data-bde-date-pane' ) !== mode;
+		} );
+		update();
+	} );
+
 	update();
 
 	/* Summary character counter ------------------------------------------- */

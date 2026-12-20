@@ -26,15 +26,13 @@ $star     = '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
 
 	<article class="ecard ecard--soon ecard--<?php echo esc_attr( $state ); ?>" data-types="<?php echo esc_attr( $filters ); ?>">
 		<div class="ecard__photo">
-			<?php
-			if ( has_post_thumbnail() ) {
-				the_post_thumbnail( 'medium_large', array( 'loading' => 'lazy', 'alt' => '' ) );
-			}
-			?>
+			<?php echo bdc_event_image( $event_id, 'medium_large', array( 'loading' => 'lazy', 'alt' => '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 		</div>
 		<?php
 		if ( 'closed' === bde_event_state( $event_id ) ) {
 			$soon_badge = __( 'Ended', 'bdconf' );
+		} elseif ( ! $event['start'] ) {
+			$soon_badge = __( 'Date coming soon', 'bdconf' );
 		} elseif ( $closed ) {
 			$soon_badge = __( 'Registration closed', 'bdconf' );
 		} elseif ( 'live' === $state ) {
@@ -72,11 +70,7 @@ $star     = '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
 
 	<article class="ecard ecard--card ecard--<?php echo esc_attr( $state ); ?>" data-types="<?php echo esc_attr( $filters ); ?>">
 		<div class="ecard__media">
-			<?php if ( has_post_thumbnail() ) : ?>
-				<?php the_post_thumbnail( 'bdc-card', array( 'loading' => 'lazy', 'alt' => '' ) ); ?>
-			<?php else : ?>
-				<span class="ecard__placeholder" aria-hidden="true"><?php echo esc_html( mb_substr( get_the_title(), 0, 1 ) ); ?></span>
-			<?php endif; ?>
+			<?php echo bdc_event_image( $event_id, 'bdc-card', array( 'loading' => 'lazy', 'alt' => '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 			<span class="ecard__badge"><?php echo $star; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo esc_html( $badge ); ?></span>
 		</div>
 

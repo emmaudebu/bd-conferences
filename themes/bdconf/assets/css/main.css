@@ -1394,6 +1394,13 @@ p {
 	font-weight: 800;
 }
 
+/* Date coming soon: a calendar in place of the day. */
+.date-badge--tba .icon {
+	width: 26px;
+	height: 26px;
+	margin: 0 auto;
+}
+
 .date-badge__month {
 	margin-top: 4px;
 	color: var(--accent);
@@ -5054,25 +5061,57 @@ body.lb-open {
 	line-height: 1.45;
 }
 
-/* Event QR code ---------------------------------------------------------- */
+/* Event QR code: a dark "event pass" card with the code in a viewfinder ---- */
 
 .bde-qr {
+	position: relative;
+	z-index: 0;
 	display: grid;
-	gap: 16px;
-	margin-top: 20px;
-	padding: 18px;
-	background: var(--paper);
-	border-top: 4px solid var(--accent);
+	gap: 18px;
+	margin-top: 22px;
+	padding: 28px 22px 22px;
+	overflow: hidden;
+	border-radius: var(--radius);
+	background:
+		radial-gradient(70% 45% at 100% 0%, rgba(200, 16, 46, 0.55), transparent 70%),
+		repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 14px),
+		linear-gradient(160deg, var(--ink-3), var(--ink));
+	color: var(--white);
+	text-align: center;
+}
+
+/* The slanted red band behind the code, as on the event posters. */
+.bde-qr::before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	top: 92px;
+	right: -25%;
+	left: -25%;
+	height: 84px;
+	background: var(--accent);
+	transform: rotate(-9deg);
+}
+
+.bde-qr__stage {
+	position: relative;
+	justify-self: center;
+	width: min(100%, 212px);
+	padding-bottom: 16px;
+}
+
+.bde-qr__tile {
+	position: relative;
+	padding: 8px;
+	border-radius: 16px;
+	background: var(--white);
+	box-shadow: 0 22px 40px -18px rgba(0, 0, 0, 0.7);
 }
 
 .bde-qr__code {
-	width: 100%;
-	max-width: 220px;
 	aspect-ratio: 1;
-	margin: 0 auto;
-	padding: 6px;
-	background: var(--white);
-	box-shadow: 0 0 0 1px var(--line);
+	overflow: hidden;
+	border-radius: 10px;
 }
 
 .bde-qr__code svg {
@@ -5081,62 +5120,141 @@ body.lb-open {
 	height: 100%;
 }
 
+/* Red viewfinder corners, with a scan line sweeping the code. */
+.bde-qr__corners i {
+	position: absolute;
+	width: 30px;
+	height: 30px;
+	border: 4px solid var(--accent-light);
+}
+
+.bde-qr__corners i:nth-child(1) { top: -11px; left: -11px; border-right: 0; border-bottom: 0; border-top-left-radius: 14px; }
+.bde-qr__corners i:nth-child(2) { top: -11px; right: -11px; border-left: 0; border-bottom: 0; border-top-right-radius: 14px; }
+.bde-qr__corners i:nth-child(3) { bottom: -11px; left: -11px; border-right: 0; border-top: 0; border-bottom-left-radius: 14px; }
+.bde-qr__corners i:nth-child(4) { right: -11px; bottom: -11px; border-left: 0; border-top: 0; border-bottom-right-radius: 14px; }
+
+.bde-qr__tile::after {
+	content: "";
+	position: absolute;
+	top: 8px;
+	right: 14px;
+	left: 14px;
+	height: 3px;
+	border-radius: 3px;
+	background: linear-gradient(90deg, transparent, var(--accent), transparent);
+	box-shadow: 0 0 14px 2px rgba(200, 16, 46, 0.45);
+	opacity: 0.75;
+	animation: bde-qr-scan 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes bde-qr-scan {
+	to { top: calc(100% - 11px); }
+}
+
+.bde-qr__chip {
+	position: absolute;
+	bottom: 0;
+	left: 50%;
+	padding: 8px 16px;
+	border-radius: 999px;
+	background: var(--accent);
+	box-shadow: 0 0 0 4px var(--ink);
+	color: var(--white);
+	font-size: 11.5px;
+	font-weight: 800;
+	letter-spacing: 0.14em;
+	line-height: 1;
+	text-transform: uppercase;
+	white-space: nowrap;
+	transform: translateX(-50%);
+}
+
 .bde-qr__text {
 	display: grid;
-	gap: 4px;
+	gap: 6px;
 	min-width: 0;
+}
+
+.bde-qr__eyebrow {
+	color: var(--accent-light);
+	font-size: 11px;
+	font-weight: 800;
+	letter-spacing: 0.2em;
+	text-transform: uppercase;
 }
 
 .bde-qr__text strong {
 	font-family: var(--font-display);
-	font-size: 22px;
+	font-size: 30px;
 	font-weight: 800;
 	line-height: 0.95;
 	text-transform: uppercase;
 }
 
 .bde-qr__text small {
-	color: var(--muted);
+	color: var(--muted-light);
 	font-size: 13px;
-	line-height: 1.4;
-}
-
-.bde-qr__text {
-	text-align: center;
+	line-height: 1.45;
 }
 
 .bde-qr__actions {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 8px;
-	margin-top: 10px;
 }
 
 .bde-qr__actions button {
-	padding: 10px 12px;
-	border: 1.5px solid var(--ink);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 40px;
+	padding: 8px 12px;
+	border: 1.5px solid rgba(255, 255, 255, 0.28);
+	border-radius: 999px;
 	background: none;
-	color: var(--ink);
+	color: var(--white);
 	font: inherit;
-	font-size: 12px;
-	font-stretch: 75%;
-	font-weight: 800;
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
+	font-size: 12.5px;
+	font-weight: 700;
 	cursor: pointer;
-}
-
-.bde-qr__actions button::before {
-	content: "↓ ";
+	transition: background 0.2s, border-color 0.2s, transform 0.2s var(--ease);
 }
 
 .bde-qr__actions button:hover {
-	background: var(--ink);
-	color: var(--white);
+	border-color: var(--white);
+	background: rgba(255, 255, 255, 0.1);
+}
+
+.bde-qr__actions .bde-qr__flyer {
+	grid-column: 1 / -1;
+	min-height: 50px;
+	border-color: var(--accent);
+	background: var(--accent);
+	font-size: 15px;
+	box-shadow: 0 14px 30px -14px rgba(200, 16, 46, 0.9);
+}
+
+.bde-qr__actions .bde-qr__flyer:hover {
+	border-color: var(--accent-light);
+	background: var(--accent-dark);
+	transform: translateY(-1px);
+}
+
+.bde-qr__actions button[aria-busy="true"] {
+	cursor: progress;
+	opacity: 0.7;
 }
 
 .bde-qr__actions button[hidden] {
 	display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.bde-qr__tile::after {
+		animation: none;
+		opacity: 0;
+	}
 }
 
 /* Hero settings (Home page → Hero section in the admin) ------------------- */
@@ -7619,6 +7737,626 @@ body.lb-open {
 	}
 }
 
+/* Undated event: "Coming soon" ------------------------------------------------ */
+
+.soon {
+	position: relative;
+	overflow: hidden;
+	padding: clamp(28px, 4vw, 48px) 0 clamp(40px, 5vw, 64px);
+	background: radial-gradient(70% 60% at 75% 30%, #2b0f19 0%, #120a10 50%, var(--ink) 85%);
+	color: var(--white);
+	isolation: isolate;
+}
+
+/* Night sky, all decorative. */
+.soon__sky {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+}
+
+.soon__orb {
+	position: absolute;
+	border-radius: 50%;
+	filter: blur(70px);
+	animation: soon-drift 14s ease-in-out infinite alternate;
+}
+
+.soon__orb--a {
+	top: -18%;
+	right: 4%;
+	width: 520px;
+	height: 520px;
+	background: rgba(200, 16, 46, 0.42);
+}
+
+.soon__orb--b {
+	bottom: -30%;
+	left: -8%;
+	width: 460px;
+	height: 460px;
+	background: rgba(217, 164, 65, 0.16);
+	animation-duration: 18s;
+	animation-direction: alternate-reverse;
+}
+
+@keyframes soon-drift {
+	to {
+		transform: translate(-60px, 40px) scale(1.12);
+	}
+}
+
+.soon__stars i {
+	position: absolute;
+	border-radius: 50%;
+	background: var(--white);
+	box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+	animation: soon-twinkle 4s ease-in-out infinite;
+}
+
+@keyframes soon-twinkle {
+	0%,
+	100% {
+		opacity: 0.15;
+	}
+
+	50% {
+		opacity: 0.9;
+	}
+}
+
+/* A perspective grid receding into the distance. */
+.soon__floor {
+	position: absolute;
+	right: -20%;
+	bottom: 0;
+	left: -20%;
+	height: 42%;
+	background:
+		linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px) 0 0 / 64px 64px,
+		linear-gradient(0deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px) 0 0 / 64px 64px;
+	-webkit-mask: linear-gradient(0deg, #000 10%, transparent 90%);
+	mask: linear-gradient(0deg, #000 10%, transparent 90%);
+	transform: perspective(420px) rotateX(62deg);
+	transform-origin: bottom;
+	animation: soon-floor 6s linear infinite;
+}
+
+@keyframes soon-floor {
+	to {
+		background-position: 0 64px, 0 64px;
+	}
+}
+
+.soon__grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+	align-items: center;
+	gap: clamp(32px, 5vw, 80px);
+}
+
+.soon__copy {
+	container-type: inline-size;
+	animation: wrap-rise 0.9s 0.15s var(--ease) both;
+}
+
+.soon__tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 18px;
+}
+
+.soon .tag {
+	background: rgba(255, 255, 255, 0.1);
+	color: var(--white);
+}
+
+.soon__status {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	padding: 7px 14px;
+	border-radius: 999px;
+	background: rgba(217, 164, 65, 0.14);
+	color: #f2cf86;
+	font-size: 13px;
+	font-weight: 800;
+	box-shadow: inset 0 0 0 1px rgba(229, 184, 92, 0.45);
+}
+
+.soon__status i {
+	position: relative;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #e5b85c;
+}
+
+.soon__status i::after {
+	position: absolute;
+	inset: 0;
+	border-radius: 50%;
+	background: #e5b85c;
+	content: "";
+	animation: soon-ping 1.8s ease-out infinite;
+}
+
+@keyframes soon-ping {
+	to {
+		opacity: 0;
+		transform: scale(3);
+	}
+}
+
+.soon__kicker {
+	margin: 0 0 6px;
+	background: linear-gradient(90deg, #e5b85c, #fff0c9 30%, #e5b85c 60%);
+	background-size: 200% 100%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	font-family: var(--font-display);
+	font-size: clamp(20px, 2.4vw, 28px);
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	animation: soon-shine 4s linear infinite;
+}
+
+@keyframes soon-shine {
+	to {
+		background-position: -200% 0;
+	}
+}
+
+.soon__title {
+	max-width: 16ch;
+	margin: 0 0 16px;
+	color: var(--white);
+	font-family: var(--font-display);
+	font-size: max(32px, min(clamp(44px, 6.2vw, 88px), calc(100cqi / (var(--title-chars, 8) * 0.6))));
+	font-weight: 900;
+	line-height: 0.92;
+	text-transform: uppercase;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+
+.soon__lead {
+	max-width: 52ch;
+	margin: 0 0 26px;
+	color: rgba(255, 255, 255, 0.75);
+	font-size: 17px;
+	line-height: 1.6;
+}
+
+/* Split-flap board that keeps searching for the date. */
+.flapboard {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 14px 18px;
+	margin: 0 0 28px;
+	padding: 16px 18px 18px;
+	border-radius: 18px;
+	background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 30px 60px -30px rgba(0, 0, 0, 0.9);
+	backdrop-filter: blur(6px);
+}
+
+.flapboard__group {
+	display: grid;
+	gap: 7px;
+}
+
+.flapboard__label {
+	color: rgba(255, 255, 255, 0.5);
+	font-size: 11px;
+	font-weight: 800;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+}
+
+.flapboard__flaps {
+	display: flex;
+	gap: 4px;
+}
+
+.flap {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: clamp(34px, 4vw, 46px);
+	height: clamp(48px, 5.6vw, 64px);
+	overflow: hidden;
+	border-radius: 7px;
+	background: linear-gradient(180deg, #23262f 0%, #1a1d24 49.5%, #121419 50.5%, #181a21 100%);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 14px rgba(0, 0, 0, 0.5);
+	perspective: 200px;
+}
+
+/* The hinge across the middle. */
+.flap::after {
+	position: absolute;
+	top: 50%;
+	right: 0;
+	left: 0;
+	height: 2px;
+	background: rgba(0, 0, 0, 0.7);
+	content: "";
+	transform: translateY(-50%);
+}
+
+.flap::before {
+	position: absolute;
+	top: 50%;
+	left: 0;
+	width: 3px;
+	height: 8px;
+	border-radius: 0 2px 2px 0;
+	background: #050608;
+	box-shadow: calc(clamp(34px, 4vw, 46px) - 3px) 0 0 #050608;
+	content: "";
+	transform: translateY(-50%);
+}
+
+.flap__c {
+	color: #f6f1e6;
+	font-family: var(--font-display);
+	font-size: clamp(32px, 3.8vw, 44px);
+	font-weight: 800;
+	line-height: 1;
+}
+
+.flap[data-rest="?"] .flap__c {
+	color: var(--accent-light);
+	text-shadow: 0 0 16px rgba(255, 84, 104, 0.55);
+}
+
+.flap.is-flip .flap__c {
+	animation: soon-flip 0.11s ease-in;
+}
+
+@keyframes soon-flip {
+	from {
+		transform: rotateX(80deg);
+		filter: brightness(0.5);
+	}
+}
+
+.flapboard.is-searching .flap__c {
+	color: #f6f1e6;
+	text-shadow: none;
+}
+
+.soon__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+.soon .btn--ghost {
+	border-color: rgba(255, 255, 255, 0.35);
+	background: transparent;
+	color: var(--white);
+	cursor: pointer;
+}
+
+.soon .btn--ghost:hover {
+	background: var(--white);
+}
+
+.soon .btn--ghost:hover {
+	color: var(--ink);
+}
+
+.soon__where {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 22px 0 0;
+	color: rgba(255, 255, 255, 0.7);
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.soon__where .icon {
+	width: 17px;
+	height: 17px;
+	color: var(--accent-light);
+}
+
+/* Clock dial sweeping behind the floating poster. */
+.soon__visual {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: min(100%, 480px);
+	aspect-ratio: 1;
+	margin-inline: auto;
+	animation: wrap-rise 1.1s 0.35s var(--ease) both;
+}
+
+.soon__dial,
+.soon__sweep,
+.soon__ring {
+	position: absolute;
+	inset: 0;
+	border-radius: 50%;
+}
+
+.soon__dial {
+	width: 100%;
+	height: 100%;
+	stroke: rgba(255, 255, 255, 0.22);
+	stroke-width: 1;
+	stroke-linecap: round;
+	animation: soon-spin 120s linear infinite;
+}
+
+.soon__dial .is-hour {
+	stroke: rgba(255, 255, 255, 0.55);
+	stroke-width: 2;
+}
+
+.soon__sweep {
+	inset: 7%;
+	background: conic-gradient(from 0deg, transparent 0deg, rgba(200, 16, 46, 0) 250deg, rgba(200, 16, 46, 0.5) 358deg, #ff5468 360deg);
+	-webkit-mask: radial-gradient(closest-side, transparent 30%, #000 31%);
+	mask: radial-gradient(closest-side, transparent 30%, #000 31%);
+	opacity: 0.55;
+	animation: soon-spin 6s linear infinite;
+}
+
+.soon__ring {
+	border: 1px dashed rgba(255, 255, 255, 0.16);
+	animation: soon-spin 24s linear infinite;
+}
+
+.soon__ring--a {
+	inset: 13%;
+}
+
+.soon__ring--b {
+	inset: -4%;
+	border-style: solid;
+	border-color: rgba(255, 255, 255, 0.06);
+	animation-duration: 40s;
+	animation-direction: reverse;
+}
+
+.soon__ring i {
+	position: absolute;
+	top: -5px;
+	left: calc(50% - 5px);
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--accent-light);
+	box-shadow: 0 0 14px 3px rgba(255, 84, 104, 0.7);
+}
+
+.soon__ring--b i {
+	background: #e5b85c;
+	box-shadow: 0 0 14px 3px rgba(229, 184, 92, 0.6);
+}
+
+@keyframes soon-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.soon__poster {
+	position: relative;
+	z-index: 1;
+	width: 58%;
+	margin: 0;
+	animation: soon-float 6s ease-in-out infinite;
+}
+
+.soon__poster img,
+.soon__poster .eposter {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 16px;
+	box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.14), 0 0 90px rgba(200, 16, 46, 0.3);
+}
+
+@keyframes soon-float {
+	0%,
+	100% {
+		transform: translateY(0) rotate(-2deg);
+	}
+
+	50% {
+		transform: translateY(-14px) rotate(1deg);
+	}
+}
+
+.soon__ribbon {
+	position: absolute;
+	top: -30px;
+	left: 50%;
+	padding: 7px 18px 5px;
+	border-radius: 8px;
+	background: linear-gradient(135deg, var(--accent-light), var(--accent));
+	color: var(--white);
+	font-family: var(--font-display);
+	font-size: 22px;
+	font-weight: 900;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	box-shadow: 0 12px 30px -8px rgba(200, 16, 46, 0.9);
+	transform: translateX(-50%) rotate(-4deg);
+	animation: soon-pop 0.5s 1.2s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+@keyframes soon-pop {
+	from {
+		opacity: 0;
+		transform: translateX(-50%) rotate(-4deg) scale(2.2);
+	}
+}
+
+/* What happens next. */
+.soon__steps {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 14px;
+	margin: clamp(36px, 5vw, 56px) 0 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: none;
+}
+
+.soon__steps li {
+	position: relative;
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 2px 14px;
+	align-items: center;
+	overflow: hidden;
+	padding: 18px 20px;
+	border-radius: 18px;
+	background: rgba(255, 255, 255, 0.05);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+	backdrop-filter: blur(6px);
+	animation: wrap-rise 0.8s var(--ease) both;
+}
+
+.soon__steps li:nth-child(1) {
+	animation-delay: 0.5s;
+}
+
+.soon__steps li:nth-child(2) {
+	animation-delay: 0.65s;
+}
+
+.soon__steps li:nth-child(3) {
+	animation-delay: 0.8s;
+}
+
+.soon__step-n {
+	display: grid;
+	grid-row: span 2;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	color: rgba(255, 255, 255, 0.6);
+	font-family: var(--font-display);
+	font-size: 20px;
+	font-weight: 900;
+	box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+}
+
+.soon__steps strong {
+	font-size: 15.5px;
+	font-weight: 800;
+}
+
+.soon__steps li > span:not(.soon__step-n) {
+	color: rgba(255, 255, 255, 0.6);
+	font-size: 14px;
+}
+
+.soon__steps .is-done .soon__step-n {
+	background: var(--green);
+	color: var(--white);
+	box-shadow: none;
+}
+
+.soon__steps .is-now {
+	background: rgba(200, 16, 46, 0.14);
+	box-shadow: inset 0 0 0 1px rgba(255, 84, 104, 0.45);
+}
+
+.soon__steps .is-now .soon__step-n {
+	background: var(--accent);
+	color: var(--white);
+	box-shadow: 0 0 0 0 rgba(255, 84, 104, 0.6);
+	animation: soon-beat 1.8s ease-out infinite;
+}
+
+@keyframes soon-beat {
+	to {
+		box-shadow: 0 0 0 12px rgba(255, 84, 104, 0);
+	}
+}
+
+/* Moving stripes along the bottom of the step in progress. */
+.soon__bar {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	height: 3px;
+	background: repeating-linear-gradient(90deg, var(--accent-light) 0 18px, transparent 18px 30px);
+	background-size: 30px 100%;
+	animation: soon-bar 0.8s linear infinite;
+}
+
+@keyframes soon-bar {
+	to {
+		background-position: 30px 0;
+	}
+}
+
+.wrap-notify--inline {
+	padding-bottom: 0;
+	scroll-margin-top: calc(var(--header-h) + 24px);
+}
+
+@media (max-width: 900px) {
+	.soon__grid {
+		grid-template-columns: 1fr;
+	}
+
+	.soon__visual {
+		order: -1;
+		width: min(78vw, 360px);
+	}
+
+	.soon__steps {
+		grid-template-columns: 1fr;
+	}
+}
+
+@media (max-width: 480px) {
+	.flapboard {
+		gap: 12px;
+		padding: 14px;
+	}
+
+	.flapboard__flaps {
+		gap: 3px;
+	}
+
+	.flap {
+		width: 30px;
+		height: 44px;
+	}
+
+	.flap::before {
+		box-shadow: 27px 0 0 #050608;
+	}
+
+	.flap__c {
+		font-size: 28px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.soon *,
+	.soon *::before,
+	.soon *::after {
+		animation: none !important;
+	}
+}
+
 /* Galleries -------------------------------------------------------------- */
 
 .page-hero--gallery .page-hero__title {
@@ -8117,4 +8855,307 @@ body.lb-open {
 		grid-column: auto;
 		grid-row: auto;
 	}
+}
+
+/* Designed stand-in banner for events without a poster (bdc_event_banner) ---------
+   'poster': title, date, city and a call to action (event page, ended page).
+   'art': the same look without the text, for cards that print the title already.
+   Sizes follow the box (container units), so it fills portrait posters and wide cards alike. */
+
+.eposter {
+	--bg1: #e0213f;
+	--bg2: #6f0615;
+	--hl: #ffd166;
+	--band: rgba(11, 13, 18, 0.55);
+	--pad: 7cqmin;
+	position: relative;
+	isolation: isolate;
+	display: block;
+	overflow: hidden;
+	container-type: size;
+	color: var(--white);
+	font-family: var(--font-sans);
+	text-align: left;
+	line-height: 1.2;
+}
+
+.eposter--ink {
+	--bg1: #232838;
+	--bg2: #06070b;
+	--hl: #ff5468;
+	--band: rgba(200, 16, 46, 0.85);
+}
+
+.eposter--gold {
+	--bg1: #3a2a12;
+	--bg2: #0b0d12;
+	--hl: #f0b84d;
+	--band: rgba(240, 184, 77, 0.22);
+}
+
+.eposter--art {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.eposter--poster {
+	width: 100%;
+	aspect-ratio: 3 / 4;
+}
+
+.eposter__bg {
+	position: absolute;
+	z-index: -3;
+	inset: 0;
+	background:
+		radial-gradient(55% 45% at 85% 8%, color-mix(in srgb, var(--hl) 45%, transparent), transparent 70%),
+		radial-gradient(70% 60% at 0% 100%, rgba(0, 0, 0, 0.45), transparent 70%),
+		repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 16px),
+		linear-gradient(160deg, var(--bg1), var(--bg2));
+}
+
+/* A slanted band across the middle. */
+.eposter__bg::after {
+	content: "";
+	position: absolute;
+	top: 56%;
+	right: -20%;
+	left: -20%;
+	height: 16%;
+	background: var(--band);
+	transform: rotate(-9deg);
+}
+
+.eposter__ring {
+	position: absolute;
+	z-index: -2;
+	top: -28cqmin;
+	right: -30cqmin;
+	width: 95cqmin;
+	height: 95cqmin;
+	border: 1.5px solid rgba(255, 255, 255, 0.18);
+	border-radius: 50%;
+}
+
+.eposter__ring--2 {
+	top: -12cqmin;
+	right: -14cqmin;
+	width: 62cqmin;
+	height: 62cqmin;
+	border-color: rgba(255, 255, 255, 0.12);
+}
+
+.eposter__ghost {
+	position: absolute;
+	z-index: -1;
+	bottom: -3cqh;
+	left: -1cqw;
+	color: transparent;
+	font-family: var(--font-display);
+	font-size: min(58cqh, 170cqw / var(--ghost-chars));
+	font-weight: 900;
+	line-height: 0.78;
+	letter-spacing: -0.02em;
+	white-space: nowrap;
+	-webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.2);
+}
+
+.eposter--art .eposter__ghost {
+	top: 50%;
+	bottom: auto;
+	left: 50%;
+	width: max-content;
+	font-size: min(70cqh, 150cqw / var(--ghost-chars));
+	transform: translate(-50%, -50%) rotate(-9deg);
+	-webkit-text-stroke-color: rgba(255, 255, 255, 0.28);
+}
+
+.eposter__top {
+	position: absolute;
+	top: var(--pad);
+	right: var(--pad);
+	left: var(--pad);
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 3cqmin;
+}
+
+.eposter__brand {
+	display: grid;
+	line-height: 1;
+}
+
+.eposter__brand b {
+	font-size: max(12px, 5.2cqmin);
+	font-weight: 800;
+	letter-spacing: -0.02em;
+}
+
+.eposter__brand small {
+	margin-top: 0.5cqmin;
+	color: rgba(255, 255, 255, 0.75);
+	font-size: max(8px, 2.2cqmin);
+	font-weight: 700;
+	letter-spacing: 0.32em;
+	text-transform: uppercase;
+}
+
+.eposter__type {
+	flex: none;
+	padding: max(4px, 1.2cqmin) max(9px, 2.8cqmin);
+	border-radius: 999px;
+	background: var(--hl);
+	color: var(--ink);
+	font-size: max(9px, 2.6cqmin);
+	font-weight: 800;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	box-shadow: 0 1.5cqmin 4cqmin -1cqmin rgba(0, 0, 0, 0.5);
+}
+
+/* Cards and the home "Next up" ticket have their own badge top-left: keep only the type pill. */
+.ecard .eposter__brand,
+.ticket__media .eposter__brand {
+	visibility: hidden;
+}
+
+.ticket__media .eposter__type {
+	display: none;
+}
+
+.eposter__mid {
+	position: absolute;
+	top: 22cqh;
+	right: var(--pad);
+	left: var(--pad);
+	display: grid;
+	gap: 2.6cqmin;
+}
+
+.eposter__kicker {
+	display: flex;
+	align-items: center;
+	gap: 2cqmin;
+	color: var(--hl);
+	font-size: 2.8cqmin;
+	font-weight: 800;
+	letter-spacing: 0.22em;
+	text-transform: uppercase;
+}
+
+.eposter__kicker::before {
+	content: "";
+	width: 7cqmin;
+	height: 2px;
+	background: currentColor;
+}
+
+.eposter__title {
+	display: -webkit-box;
+	overflow: hidden;
+	font-family: var(--font-display);
+	/* Worked out per title in bdc_event_banner(): as big as fits above the date. */
+	font-size: var(--title-size, 12cqw);
+	font-weight: 900;
+	line-height: 0.9;
+	text-transform: uppercase;
+	text-wrap: balance;
+	text-shadow: 0 1cqmin 4cqmin rgba(0, 0, 0, 0.35);
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 5;
+}
+
+.eposter__foot {
+	position: absolute;
+	right: var(--pad);
+	bottom: var(--pad);
+	left: var(--pad);
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	gap: 3cqmin 3.5cqmin;
+}
+
+.eposter__date {
+	display: grid;
+	justify-items: center;
+	min-width: 17cqmin;
+	padding: 2cqmin 2.4cqmin 1.6cqmin;
+	border-radius: 2.6cqmin;
+	background: var(--white);
+	color: var(--ink);
+	line-height: 1;
+	box-shadow: 0 2cqmin 6cqmin -2cqmin rgba(0, 0, 0, 0.6);
+}
+
+.eposter__date b {
+	font-family: var(--font-display);
+	font-size: 11cqmin;
+	font-weight: 900;
+}
+
+.eposter__date i {
+	margin-top: 0.6cqmin;
+	color: var(--accent);
+	font-size: 2.6cqmin;
+	font-style: normal;
+	font-weight: 800;
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+}
+
+.eposter__where {
+	display: grid;
+	gap: 0.6cqmin;
+	color: rgba(255, 255, 255, 0.85);
+	font-size: 3.4cqmin;
+	font-weight: 600;
+}
+
+.eposter__where strong {
+	color: var(--white);
+	font-size: 4cqmin;
+	font-weight: 800;
+}
+
+.eposter__cta {
+	grid-column: 1 / -1;
+	padding: 2.4cqmin 3.4cqmin;
+	border-radius: 999px;
+	background: var(--white);
+	color: var(--accent);
+	font-size: 3.2cqmin;
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	text-align: center;
+	text-transform: uppercase;
+}
+
+.eposter--red .eposter__cta {
+	background: var(--ink);
+	color: var(--white);
+}
+
+/* In place of a real poster on the event page and the ended page. */
+.event-hero__poster--made {
+	width: min(100%, 420px);
+}
+
+.event-hero__poster .eposter,
+.wrap__poster .eposter {
+	border-radius: 20px;
+	box-shadow: 0 50px 90px -40px rgba(0, 0, 0, 0.9), 0 0 0 1px var(--line-dark);
+}
+
+.wrap__poster .eposter {
+	border-radius: 14px;
+	transform: rotate(-2deg);
+}
+
+.ecard--closed .ecard__media .eposter,
+.ecard--closed .ecard__photo .eposter {
+	filter: grayscale(0.85);
 }

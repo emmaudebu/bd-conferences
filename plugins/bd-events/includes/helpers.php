@@ -153,12 +153,39 @@ function bde_state_label( $event_id ) {
 }
 
 /**
- * Human date range, e.g. "11 Dec 2026", "11 – 12 Dec 2026", "28 Nov – 2 Dec 2026".
+ * How the event's date was entered: "single" (one day), "multi" (several days)
+ * or "tba" (date coming soon). Events saved before this choice existed get the
+ * one that matches their dates.
+ */
+function bde_date_mode( $event_id ) {
+	$mode = (string) get_post_meta( $event_id, '_bde_date_mode', true );
+	if ( in_array( $mode, array( 'single', 'multi', 'tba' ), true ) ) {
+		return $mode;
+	}
+	$e = bde_get_event( $event_id );
+	if ( ! $e['start'] ) {
+		return 'auto-draft' === get_post_status( $event_id ) ? 'single' : 'tba';
+	}
+	return ! $e['end'] || wp_date( 'Ymd', $e['start'] ) === wp_date( 'Ymd', $e['end'] ) ? 'single' : 'multi';
+}
+
+/**
+ * False when no end time was given: the end is then stored as 23:59:59 on the
+ * start day, so registration stays open all day, but it is not a real time to show.
+ */
+function bde_has_end_time( $event_id ) {
+	$end = bde_get_event( $event_id )['end'];
+	return $end && '23:59:59' !== wp_date( 'H:i:s', $end );
+}
+
+/**
+ * Human date range, e.g. "11 Dec 2026", "11 – 12 Dec 2026", "28 Nov – 2 Dec 2026",
+ * or "Date coming soon" for an event without a date yet.
  */
 function bde_format_date_range( $event_id ) {
 	$e = bde_get_event( $event_id );
 	if ( ! $e['start'] ) {
-		return '';
+		return __( 'Date coming soon', 'bd-events' );
 	}
 	$start = $e['start'];
 	$end   = $e['end'] ? $e['end'] : $start;
@@ -182,7 +209,7 @@ function bde_format_time_range( $event_id ) {
 	}
 	$fmt = get_option( 'time_format', 'g:i a' );
 	$out = wp_date( $fmt, $e['start'] );
-	if ( $e['end'] && wp_date( 'Ymd', $e['start'] ) === wp_date( 'Ymd', $e['end'] ) ) {
+	if ( bde_has_end_time( $event_id ) && wp_date( 'Ymd', $e['start'] ) === wp_date( 'Ymd', $e['end'] ) ) {
 		$out .= ' – ' . wp_date( $fmt, $e['end'] );
 	}
 	return $out;
@@ -194,30 +221,110 @@ function bde_location( $event_id ) {
 }
 
 /**
- * QR code linking to the event page, drawn in the browser by assets/qr.js,
- * with PNG and SVG download buttons. Each event's code is unique because it
- * encodes that event's own permalink.
+ * Meta query clause for upcoming or past events. Events with their date coming
+ * soon (no end saved) count as upcoming.
  */
-function bde_qr_code( $event_id, $class = '' ) {
+function bde_when_meta_query( $when ) {
+	if ( 'past' === $when ) {
+		return array(
+			'key'     => '_bde_end_ts',
+			'value'   => array( 1, time() - 1 ),
+			'compare' => 'BETWEEN',
+			'type'    => 'NUMERIC',
+		);
+	}
+	return array(
+		'relation' => 'OR',
+		array(
+			'key'     => '_bde_end_ts',
+			'value'   => time(),
+			'compare' => '>=',
+			'type'    => 'NUMERIC',
+		),
+		array(
+			'key'     => '_bde_end_ts',
+			'value'   => 0,
+			'compare' => '=',
+			'type'    => 'NUMERIC',
+		),
+	);
+}
+
+/**
+ * Queries ordered by start date with 'bde_tba_last' set put events whose date
+ * is coming soon (start 0) after the dated ones instead of first.
+ */
+function bde_tba_last_orderby( $orderby, $query ) {
+	if ( $query->get( 'bde_tba_last' ) && preg_match( '/^\s*([\w.]+\.meta_value\+0)/', $orderby, $m ) ) {
+		$orderby = $m[1] . ' = 0 ASC, ' . $orderby;
+	}
+	return $orderby;
+}
+add_filter( 'posts_orderby', 'bde_tba_last_orderby', 10, 2 );
+
+/**
+ * QR code linking to the event page, drawn in the browser by assets/qr.js,
+ * with downloads for the code (PNG, SVG) and a print-ready flyer (PNG). Each
+ * event's code is unique because it encodes that event's own permalink.
+ *
+ * @param bool $preview Also show a small preview of the flyer (event editor).
+ */
+function bde_qr_code( $event_id, $class = '', $preview = false ) {
 	if ( ! wp_script_is( 'bde-qr', 'registered' ) ) {
 		wp_register_script( 'bde-qrcode-lib', BDE_URL . 'assets/vendor/qrcode.min.js', array(), '1.4.4', true );
 		wp_register_script( 'bde-qr', BDE_URL . 'assets/qr.js', array( 'bde-qrcode-lib' ), BDE_VERSION, true );
 	}
 	wp_enqueue_script( 'bde-qr' );
 
-	$url  = get_permalink( $event_id );
-	$name = sanitize_title( get_the_title( $event_id ) ) . '-qr-code';
+	$url    = get_permalink( $event_id );
+	$title  = html_entity_decode( wp_strip_all_tags( get_the_title( $event_id ) ), ENT_QUOTES, 'UTF-8' );
+	$name   = sanitize_title( $title );
+	$e      = bde_get_event( $event_id );
+	$open   = ! bde_is_closed( $event_id );
+	$thumb  = (int) get_post_thumbnail_id( $event_id );
+	$flyer  = array(
+		'title'   => $title,
+		'kicker'  => $open ? __( 'You’re invited', 'bd-events' ) : __( 'BusinessDay presents', 'bd-events' ),
+		'stage'   => 'closed' === bde_event_state( $event_id ) ? __( 'Thank you', 'bd-events' ) : __( 'Save the date', 'bd-events' ),
+		'brand'   => __( 'BusinessDay', 'bd-events' ),
+		'sub'     => __( 'Conferences', 'bd-events' ),
+		'day'     => $e['start'] ? wp_date( 'j', $e['start'] ) : '',
+		'month'   => $e['start'] ? wp_date( 'M', $e['start'] ) : '',
+		'year'    => $e['start'] ? wp_date( 'Y', $e['start'] ) : '',
+		'date'    => ( $e['start'] ? wp_date( 'l', $e['start'] ) . ', ' : '' ) . bde_format_date_range( $event_id ),
+		'time'    => bde_format_time_range( $event_id ),
+		'venue'   => $e['venue'],
+		'city'    => trim( preg_replace( '/,?\s*Nigeria$/i', '', $e['city'] ) ),
+		'scan'    => $open ? __( 'Scan to register', 'bd-events' ) : __( 'Scan for details', 'bd-events' ),
+		'cta'     => $open ? __( 'Reserve your seat', 'bd-events' ) : __( 'See the highlights', 'bd-events' ),
+		'link'    => preg_replace( '#^https?://(www\.)?#', '', untrailingslashit( $url ) ),
+		'image'   => $thumb ? (string) wp_get_attachment_image_url( $thumb, 'full' ) : '',
+	);
 	ob_start();
 	?>
-	<div class="bde-qr <?php echo esc_attr( $class ); ?>" data-bde-qr="<?php echo esc_url( $url ); ?>" data-bde-qr-name="<?php echo esc_attr( $name ); ?>">
-		<div class="bde-qr__code" data-bde-qr-code role="img" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: event title */ __( 'QR code linking to %s', 'bd-events' ), get_the_title( $event_id ) ) ); ?>"></div>
+	<div class="bde-qr <?php echo esc_attr( $class ); ?>" data-bde-qr="<?php echo esc_url( $url ); ?>" data-bde-qr-name="<?php echo esc_attr( $name ); ?>" data-bde-flyer="<?php echo esc_attr( wp_json_encode( $flyer ) ); ?>">
+		<div class="bde-qr__stage">
+			<div class="bde-qr__tile">
+				<div class="bde-qr__code" data-bde-qr-code role="img" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: event title */ __( 'QR code linking to %s', 'bd-events' ), $title ) ); ?>"></div>
+				<span class="bde-qr__corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+			</div>
+			<span class="bde-qr__chip"><?php echo esc_html( $flyer['scan'] ); ?></span>
+		</div>
 		<div class="bde-qr__text">
-			<strong><?php esc_html_e( 'Scan to open this event', 'bd-events' ); ?></strong>
-			<small><?php esc_html_e( 'Share it, or print it on flyers and banners.', 'bd-events' ); ?></small>
-			<span class="bde-qr__actions">
-				<button type="button" data-bde-qr-download="png" hidden><?php esc_html_e( 'PNG', 'bd-events' ); ?></button>
-				<button type="button" data-bde-qr-download="svg" hidden><?php esc_html_e( 'SVG', 'bd-events' ); ?></button>
-			</span>
+			<span class="bde-qr__eyebrow"><?php esc_html_e( 'Event pass', 'bd-events' ); ?></span>
+			<strong><?php esc_html_e( 'Point. Scan. Show up.', 'bd-events' ); ?></strong>
+			<small><?php esc_html_e( 'Open the camera on any phone and aim it at the code. Print the flyer for banners and handouts, or share it on WhatsApp.', 'bd-events' ); ?></small>
+		</div>
+		<?php if ( $preview ) : ?>
+			<div class="bde-qr__preview" data-bde-flyer-preview hidden></div>
+		<?php endif; ?>
+		<div class="bde-qr__actions">
+			<button type="button" class="bde-qr__flyer" data-bde-qr-download="flyer" hidden>
+				<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+				<?php esc_html_e( 'Download flyer', 'bd-events' ); ?>
+			</button>
+			<button type="button" data-bde-qr-download="png" hidden><?php esc_html_e( 'QR · PNG', 'bd-events' ); ?></button>
+			<button type="button" data-bde-qr-download="svg" hidden><?php esc_html_e( 'QR · SVG', 'bd-events' ); ?></button>
 		</div>
 	</div>
 	<?php
@@ -252,7 +359,6 @@ function bde_calendar_links( $event_id ) {
  * @param array $args Extra WP_Query args.
  */
 function bde_query_events( $when = 'upcoming', $args = array() ) {
-	$now  = time();
 	$base = array(
 		'post_type'      => BDE_POST_TYPE,
 		'post_status'    => 'publish',
@@ -260,14 +366,8 @@ function bde_query_events( $when = 'upcoming', $args = array() ) {
 		'meta_key'       => '_bde_start_ts',
 		'orderby'        => 'meta_value_num',
 		'order'          => 'upcoming' === $when ? 'ASC' : 'DESC',
-		'meta_query'     => array(
-			array(
-				'key'     => '_bde_end_ts',
-				'value'   => $now,
-				'compare' => 'upcoming' === $when ? '>=' : '<',
-				'type'    => 'NUMERIC',
-			),
-		),
+		'bde_tba_last'   => 'upcoming' === $when,
+		'meta_query'     => array( bde_when_meta_query( $when ) ),
 	);
 	if ( isset( $args['meta_query'] ) ) {
 		$base['meta_query'] = array_merge( $base['meta_query'], $args['meta_query'] );

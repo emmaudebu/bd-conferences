@@ -5,7 +5,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BDC_VERSION', '1.13.0' );
+define( 'BDC_VERSION', '1.17.0' );
 
 require_once get_template_directory() . '/inc/template-tags.php';
 require_once get_template_directory() . '/inc/customizer.php';
@@ -92,17 +92,9 @@ add_action(
 		$query->set( 'meta_key', '_bde_start_ts' );
 		$query->set( 'orderby', 'meta_value_num' );
 		$query->set( 'order', $past ? 'DESC' : 'ASC' );
-		$query->set(
-			'meta_query',
-			array(
-				array(
-					'key'     => '_bde_end_ts',
-					'value'   => time(),
-					'compare' => $past ? '<' : '>=',
-					'type'    => 'NUMERIC',
-				),
-			)
-		);
+		// Events with their date coming soon are upcoming, listed after the dated ones.
+		$query->set( 'bde_tba_last', ! $past );
+		$query->set( 'meta_query', array( bde_when_meta_query( $past ? 'past' : 'upcoming' ) ) );
 		// Events search box. Uses its own "q" so the page stays an events archive, not search results.
 		$search = trim( sanitize_text_field( (string) $query->get( 'q' ) ) );
 		if ( '' !== $search ) {

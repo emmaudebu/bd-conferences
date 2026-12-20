@@ -140,6 +140,11 @@ function bdc_stats() {
 function bdc_date_badge( $event_id ) {
 	$e = bde_get_event( $event_id );
 	if ( ! $e['start'] ) {
+		printf(
+			'<span class="date-badge date-badge--tba">%s<span class="date-badge__month">%s</span></span>',
+			bdc_icon( 'calendar' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed SVG.
+			esc_html__( 'Soon', 'bdconf' )
+		);
 		return;
 	}
 	printf(
@@ -161,6 +166,9 @@ function bdc_when_label( $event_id ) {
 		return __( 'Happening now', 'bdconf' );
 	}
 	$start = bde_get_event( $event_id )['start'];
+	if ( ! $start ) {
+		return __( 'Date coming soon', 'bdconf' );
+	}
 	$days  = (int) floor( ( strtotime( wp_date( 'Y-m-d', $start ) ) - strtotime( wp_date( 'Y-m-d' ) ) ) / DAY_IN_SECONDS );
 	if ( $days <= 0 ) {
 		return __( 'Today', 'bdconf' );
@@ -413,7 +421,9 @@ function bdc_event_cta( $event_id ) {
 		return array( 'label' => __( 'View event', 'bdconf' ), 'url' => $url, 'external' => false, 'kind' => 'closed' );
 	}
 	if ( bde_event_has_form( $event_id ) ) {
-		return array( 'label' => __( 'Register now', 'bdconf' ), 'url' => $url . '#register', 'external' => false, 'kind' => 'form' );
+		// Without a date yet, people sign up to hear first rather than for a seat.
+		$label = function_exists( 'bde_get_event' ) && ! bde_get_event( $event_id )['start'] ? __( 'Register your interest', 'bdconf' ) : __( 'Register now', 'bdconf' );
+		return array( 'label' => $label, 'url' => $url . '#register', 'external' => false, 'kind' => 'form' );
 	}
 	$external = (string) get_post_meta( $event_id, '_bde_external_url', true );
 	if ( $external && 'none' !== get_post_meta( $event_id, '_bde_reg_mode', true ) ) {
@@ -436,14 +446,7 @@ function bdc_group_event_count( $term_id, $view = 'upcoming' ) {
 		'post_status'    => 'publish',
 		'posts_per_page' => 1,
 		'fields'         => 'ids',
-		'meta_query'     => array(
-			array(
-				'key'     => '_bde_end_ts',
-				'value'   => time(),
-				'compare' => 'past' === $view ? '<' : '>=',
-				'type'    => 'NUMERIC',
-			),
-		),
+		'meta_query'     => array( bde_when_meta_query( 'past' === $view ? 'past' : 'upcoming' ) ),
 	);
 	if ( $term_id ) {
 		$args['tax_query'] = array(
@@ -495,5 +498,112 @@ function bdc_event_about( $html ) {
 
 	$out['body'] = trim( $html );
 	return $out;
+}
+
+/**
+ * An event's banner image, or a designed stand-in when the event has none.
+ *
+ * @param int    $event_id Event.
+ * @param string $size     Image size for a real poster.
+ * @param array  $attr     Image attributes for a real poster.
+ * @param string $variant  Stand-in style: 'poster' (title, date, city) or 'art' (for cards that print those already).
+ */
+function bdc_event_image( $event_id, $size = 'large', array $attr = array(), $variant = 'art' ) {
+	if ( has_post_thumbnail( $event_id ) ) {
+		return get_the_post_thumbnail( $event_id, $size, $attr );
+	}
+	return bdc_event_banner( $event_id, $variant );
+}
+
+/**
+ * The designed banner for events without a poster: brand colours, a spotlight, rings,
+ * a giant outlined word and, for the 'poster' variant, the title, date and city.
+ * One of three colour moods per event, so a row of them doesn't look the same.
+ */
+function bdc_event_banner( $event_id, $variant = 'art' ) {
+	$event = function_exists( 'bde_get_event' ) ? bde_get_event( $event_id ) : array( 'start' => 0, 'city' => '', 'venue' => '' );
+	$title = html_entity_decode( wp_strip_all_tags( get_the_title( $event_id ) ), ENT_QUOTES );
+	$types = bdc_event_types( $event_id );
+	$type  = $types ? $types[0]->name : __( 'Conference', 'bdconf' );
+	$tones = array( 'red', 'ink', 'gold' );
+	$tone  = $tones[ absint( $event_id ) % 3 ];
+	$start = (int) $event['start'];
+	$open  = function_exists( 'bde_is_closed' ) ? ! bde_is_closed( $event_id ) : true;
+
+	// The giant background word: the year when there is one, else the title's longest word.
+	$words = preg_split( '/\s+/u', preg_replace( '/[^\p{L}\p{N}\s]/u', '', $title ) );
+	usort(
+		$words,
+		function ( $a, $b ) {
+			return mb_strlen( $b ) <=> mb_strlen( $a );
+		}
+	);
+	$ghost = $start ? wp_date( 'Y', $start ) : ( $words ? $words[0] : '' );
+	if ( 'art' === $variant && $words && ! preg_match( '/^\d+$/', $words[0] ) ) {
+		$ghost = $words[0];
+	}
+
+	$longest = max( 6, $words ? mb_strlen( $words[0] ) : 6 );
+	$city    = trim( preg_replace( '/,?\s*Nigeria$/i', '', (string) $event['city'] ) );
+
+	// Poster title size: the biggest that still fits the space between the brand and the date
+	// (posters are 3:4, so that space is about 60% of the width tall).
+	$title_size = 9;
+	foreach ( array( 21, 19, 17, 15.5, 14, 12.5, 11, 10, 9 ) as $size ) {
+		$per_line = 86 / ( $size * 0.47 ); // Big Shoulders capitals are narrow.
+		$lines    = 1;
+		$used     = 0;
+		$fits     = true;
+		foreach ( preg_split( '/\s+/u', trim( $title ) ) as $word ) {
+			$len = mb_strlen( $word );
+			if ( $len > $per_line ) {
+				$fits = false;
+				break;
+			}
+			if ( $used && $used + 1 + $len > $per_line ) {
+				$lines++;
+				$used = $len;
+			} else {
+				$used += ( $used ? 1 : 0 ) + $len;
+			}
+		}
+		if ( $fits && $lines <= 5 && $lines * $size * 0.92 <= 56 ) {
+			$title_size = $size;
+			break;
+		}
+	}
+
+	ob_start();
+	?>
+	<span class="eposter eposter--<?php echo esc_attr( $variant ); ?> eposter--<?php echo esc_attr( $tone ); ?>" style="--title-size: <?php echo esc_attr( $title_size ); ?>cqw; --ghost-chars: <?php echo (int) max( 4, mb_strlen( $ghost ) ); ?>" role="img" aria-label="<?php echo esc_attr( $title ); ?>">
+		<span class="eposter__bg" aria-hidden="true"></span>
+		<span class="eposter__ring" aria-hidden="true"></span>
+		<span class="eposter__ring eposter__ring--2" aria-hidden="true"></span>
+		<span class="eposter__ghost" aria-hidden="true"><?php echo esc_html( mb_strtoupper( $ghost ) ); ?></span>
+		<span class="eposter__top" aria-hidden="true">
+			<span class="eposter__brand"><b>BusinessDay</b><small><?php esc_html_e( 'Conferences', 'bdconf' ); ?></small></span>
+			<span class="eposter__type"><?php echo esc_html( $type ); ?></span>
+		</span>
+		<?php if ( 'poster' === $variant ) : ?>
+			<span class="eposter__mid" aria-hidden="true">
+				<span class="eposter__kicker"><?php $open ? esc_html_e( 'You’re invited', 'bdconf' ) : esc_html_e( 'BusinessDay presents', 'bdconf' ); ?></span>
+				<span class="eposter__title"><?php echo esc_html( $title ); ?></span>
+			</span>
+			<span class="eposter__foot" aria-hidden="true">
+				<?php if ( $start ) : ?>
+					<span class="eposter__date"><b><?php echo esc_html( wp_date( 'j', $start ) ); ?></b><i><?php echo esc_html( wp_date( 'M', $start ) ); ?></i></span>
+				<?php endif; ?>
+				<span class="eposter__where">
+					<strong><?php echo esc_html( $start ? wp_date( 'l', $start ) : __( 'Date coming soon', 'bdconf' ) ); ?></strong>
+					<?php echo esc_html( $city ? $city : __( 'Venue to be announced', 'bdconf' ) ); ?>
+				</span>
+				<?php if ( $open ) : ?>
+					<span class="eposter__cta"><?php esc_html_e( 'Reserve your seat', 'bdconf' ); ?> →</span>
+				<?php endif; ?>
+			</span>
+		<?php endif; ?>
+	</span>
+	<?php
+	return trim( ob_get_clean() );
 }
 

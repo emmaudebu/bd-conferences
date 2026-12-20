@@ -53,9 +53,7 @@ $shapes = array( 'hero', 'wide', 'small', 'small' );
 						</div>
 						<h3 class="ft__title"><a class="ft__link" href="<?php echo esc_url( $link ); ?>"><?php echo esc_html( get_the_title( $event_id ) ); ?></a></h3>
 						<p class="ft__meta">
-							<?php if ( $e['start'] ) : ?>
-								<span><?php echo bdc_icon( 'calendar' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo esc_html( bde_format_date_range( $event_id ) ); ?></span>
-							<?php endif; ?>
+							<span><?php echo bdc_icon( 'calendar' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo esc_html( bde_format_date_range( $event_id ) ); ?></span>
 							<?php if ( bde_location( $event_id ) ) : ?>
 								<span><?php echo bdc_icon( 'pin' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo esc_html( bde_location( $event_id ) ); ?></span>
 							<?php endif; ?>

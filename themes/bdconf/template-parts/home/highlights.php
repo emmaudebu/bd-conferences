@@ -38,9 +38,7 @@ if ( ! $convened ) {
 					<li class="hl-slide">
 						<a class="highlight" href="<?php echo esc_url( get_permalink( $gallery ? $gallery : $item['id'] ) ); ?>" draggable="false">
 							<?php
-							if ( has_post_thumbnail( $item['id'] ) ) {
-								echo get_the_post_thumbnail( $item['id'], 'medium_large', array( 'loading' => $i < 4 ? 'eager' : 'lazy', 'draggable' => 'false', 'alt' => '', 'sizes' => '(max-width: 600px) 80vw, (max-width: 960px) 45vw, 340px' ) );
-							}
+							echo bdc_event_image( $item['id'], 'medium_large', array( 'loading' => $i < 4 ? 'eager' : 'lazy', 'draggable' => 'false', 'alt' => '', 'sizes' => '(max-width: 600px) 80vw, (max-width: 960px) 45vw, 340px' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside.
 							?>
 							<?php if ( $gallery ) : ?>
 								<span class="highlight__photos">

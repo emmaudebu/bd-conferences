@@ -25,7 +25,13 @@ while ( have_posts() ) :
 		continue;
 	}
 	?>
-	<article <?php post_class( 'event' ); ?>>
+	<article <?php post_class( $event['start'] ? 'event' : 'event event--soon' ); ?>>
+		<?php
+		// No date yet: the animated "coming soon" stage (template-parts/event-soon.php).
+		if ( ! $event['start'] ) :
+			get_template_part( 'template-parts/event-soon', null, array( 'event_id' => $event_id, 'cta' => $cta, 'form' => $form ) );
+		else :
+			?>
 		<header class="event-hero">
 			<?php if ( has_post_thumbnail() ) : ?>
 				<div class="event-hero__glow" aria-hidden="true"><?php the_post_thumbnail( 'bdc-card', array( 'alt' => '' ) ); ?></div>
@@ -54,11 +60,11 @@ while ( have_posts() ) :
 					<?php endif; ?>
 
 					<dl class="event-facts">
+						<div>
+							<dt><?php echo bdc_icon( 'calendar' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'Date', 'bdconf' ); ?></dt>
+							<dd><?php echo esc_html( bde_format_date_range( $event_id ) ); ?></dd>
+						</div>
 						<?php if ( $event['start'] ) : ?>
-							<div>
-								<dt><?php echo bdc_icon( 'calendar' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'Date', 'bdconf' ); ?></dt>
-								<dd><?php echo esc_html( bde_format_date_range( $event_id ) ); ?></dd>
-							</div>
 							<div>
 								<dt><?php echo bdc_icon( 'clock' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'Time', 'bdconf' ); ?></dt>
 								<dd><?php echo esc_html( bde_format_time_range( $event_id ) ); ?></dd>
@@ -97,14 +103,12 @@ while ( have_posts() ) :
 					<?php endif; ?>
 				</div>
 
-				<?php if ( has_post_thumbnail() ) : ?>
-					<figure class="event-hero__poster">
-						<?php the_post_thumbnail( 'large', array( 'fetchpriority' => 'high' ) ); ?>
-					</figure>
-				<?php endif; ?>
+				<figure class="event-hero__poster<?php echo has_post_thumbnail() ? '' : ' event-hero__poster--made'; ?>">
+					<?php echo bdc_event_image( $event_id, 'large', array( 'fetchpriority' => 'high' ), 'poster' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
+				</figure>
 			</div>
 		</header>
-
+		<?php endif; ?>
 
 		<div class="container event-layout">
 			<div class="event-main">
@@ -158,10 +162,8 @@ while ( have_posts() ) :
 					<section class="register" id="register">
 						<div class="register__head">
 							<p class="eyebrow"><?php esc_html_e( 'Registration', 'bdconf' ); ?></p>
-							<h2 class="section-title section-title--sm"><?php $closed ? esc_html_e( 'Registration has closed', 'bdconf' ) : esc_html_e( 'Reserve your seat', 'bdconf' ); ?></h2>
-							<?php if ( ! $closed ) : ?>
-								<p><?php esc_html_e( 'Fill in your details below. You’ll receive a confirmation by email.', 'bdconf' ); ?></p>
-							<?php endif; ?>
+							<h2 class="section-title section-title--sm"><?php $event['start'] ? esc_html_e( 'Reserve your seat', 'bdconf' ) : esc_html_e( 'Register your interest', 'bdconf' ); ?></h2>
+							<p><?php $event['start'] ? esc_html_e( 'Fill in your details below. You’ll receive a confirmation by email.', 'bdconf' ) : esc_html_e( 'Fill in your details below. You’ll be first to know when the date is set.', 'bdconf' ); ?></p>
 						</div>
 						<div class="register__form"><?php echo $form; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside BDE_Forms::render(). ?></div>
 					</section>
@@ -172,6 +174,22 @@ while ( have_posts() ) :
 					}
 					?>
 				<?php endif; ?>
+
+				<?php
+				$newsletter = absint( bdc_mod( 'newsletter_form' ) );
+				if ( ! $event['start'] && ! $form && $newsletter && shortcode_exists( 'bd_form' ) ) :
+					?>
+					<section class="wrap-notify wrap-notify--inline" id="notify">
+						<div class="wrap-notify__card">
+							<div>
+								<p class="kicker kicker--light"><?php esc_html_e( 'Be the first to know', 'bdconf' ); ?></p>
+								<h2 class="wrap-notify__title"><?php esc_html_e( 'Get the date in your inbox', 'bdconf' ); ?></h2>
+								<p><?php esc_html_e( 'We’ll tell you the moment the date is set, along with speakers and early registration. No spam; unsubscribe any time.', 'bdconf' ); ?></p>
+							</div>
+							<div class="wrap-notify__form"><?php echo do_shortcode( '[bd_form id="' . $newsletter . '"]' ); ?></div>
+						</div>
+					</section>
+				<?php endif; ?>
 			</div>
 
 			<aside class="event-aside">
@@ -179,8 +197,8 @@ while ( have_posts() ) :
 					<p class="summary-card__date">
 						<?php bdc_date_badge( $event_id ); ?>
 						<span>
-							<strong><?php echo esc_html( $event['start'] ? wp_date( 'l', $event['start'] ) : '' ); ?></strong>
-							<?php echo esc_html( bde_format_time_range( $event_id ) ); ?>
+							<strong><?php echo esc_html( $event['start'] ? wp_date( 'l', $event['start'] ) : __( 'Date coming soon', 'bdconf' ) ); ?></strong>
+							<?php echo esc_html( $event['start'] ? bde_format_time_range( $event_id ) : __( 'We’ll announce it here', 'bdconf' ) ); ?>
 						</span>
 					</p>
 					<dl>
