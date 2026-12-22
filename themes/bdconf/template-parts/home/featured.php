@@ -38,6 +38,11 @@ $shapes = array( 'hero', 'wide', 'small', 'small' );
 					<?php if ( $thumb ) : ?>
 						<div class="ft__bg" aria-hidden="true"><?php echo wp_get_attachment_image( $thumb, 'medium', false, array( 'alt' => '', 'loading' => 'lazy' ) ); ?></div>
 						<div class="ft__poster" aria-hidden="true"><?php echo wp_get_attachment_image( $thumb, 'hero' === $shape ? 'large' : 'medium_large', false, array( 'alt' => '', 'loading' => 'lazy', 'sizes' => 'hero' === $shape ? '(max-width: 640px) 45vw, 300px' : '(max-width: 640px) 45vw, 220px' ) ); ?></div>
+					<?php else : ?>
+						<?php // No poster uploaded: the designed banner in its place. ?>
+						<?php $art = bdc_event_banner( $event_id, 'art' ); ?>
+						<div class="ft__bg ft__bg--made" aria-hidden="true"><?php echo $art; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?></div>
+						<div class="ft__poster ft__poster--made" aria-hidden="true"><?php echo $art; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?></div>
 					<?php endif; ?>
 
 					<?php if ( $e['start'] ) : ?>

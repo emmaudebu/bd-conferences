@@ -6284,6 +6284,17 @@ body.lb-open {
 	transform: rotate(0deg) translateY(-6px) scale(1.04);
 }
 
+/* The designed banner standing in for a missing poster. */
+.ft__bg--made .eposter {
+	opacity: 0.55;
+	filter: blur(34px) saturate(1.4);
+}
+
+.ft__poster--made .eposter {
+	border-radius: 14px;
+	box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
 /* Big date badge. */
 .ft__date {
 	position: absolute;

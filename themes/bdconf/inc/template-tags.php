@@ -90,7 +90,7 @@ function bdc_stats_values() {
 		return array( '0', '0', '0' );
 	}
 	// Events that have taken place, counting rescheduled events by their last edition.
-	$past     = count( bdc_convened_events( PHP_INT_MAX ) );
+	$past     = count( bdc_convened_events( PHP_INT_MAX, true ) );
 	$upcoming = bde_query_events( 'upcoming', array( 'posts_per_page' => 1, 'fields' => 'ids' ) )->found_posts;
 
 	global $wpdb;
@@ -245,44 +245,44 @@ function bdc_event_grids( $posts, $variant = '', $soon_count = 3 ) {
 /**
  * Events that have taken place, newest first, for "Recently convened".
  *
- * An event moved to a later date still counts by its last edition (the dates saved in
- * _bde_prev_start_ts / _bde_prev_end_ts when it was rescheduled).
+ * Only events whose own date has passed. With $editions, an event moved to a later date
+ * also counts by its last edition (the dates saved in _bde_prev_start_ts / _bde_prev_end_ts
+ * when it was rescheduled), for the "events convened" figure.
  *
  * @return array<int, array{id:int, date:string, where:string}>
  */
-function bdc_convened_events( $limit = 8 ) {
+function bdc_convened_events( $limit = 8, $editions = false ) {
 	if ( ! bdc_events_active() ) {
 		return array();
 	}
-	$now = time();
-	$ids = get_posts(
+	$now   = time();
+	$query = array( bde_when_meta_query( 'past' ) );
+	if ( $editions ) {
+		$query = array(
+			'relation' => 'OR',
+			$query[0],
+			array(
+				'key'     => '_bde_prev_end_ts',
+				'value'   => array( 1, $now ),
+				'compare' => 'BETWEEN',
+				'type'    => 'NUMERIC',
+			),
+		);
+	}
+	$ids   = get_posts(
 		array(
 			'post_type'   => 'bd_event',
 			'post_status' => 'publish',
 			'numberposts' => -1,
 			'fields'      => 'ids',
-			'meta_query'  => array(
-				'relation' => 'OR',
-				array(
-					'key'     => '_bde_end_ts',
-					'value'   => array( 1, $now ),
-					'compare' => 'BETWEEN',
-					'type'    => 'NUMERIC',
-				),
-				array(
-					'key'     => '_bde_prev_end_ts',
-					'value'   => array( 1, $now ),
-					'compare' => 'BETWEEN',
-					'type'    => 'NUMERIC',
-				),
-			),
+			'meta_query'  => $query,
 		)
 	);
 	$items = array();
 	foreach ( $ids as $id ) {
 		$start = (int) get_post_meta( $id, '_bde_start_ts', true );
 		$end   = (int) get_post_meta( $id, '_bde_end_ts', true );
-		if ( ! $end || $end > $now ) {
+		if ( $editions && ( ! $end || $end > $now ) ) {
 			$start = (int) get_post_meta( $id, '_bde_prev_start_ts', true );
 			$end   = (int) get_post_meta( $id, '_bde_prev_end_ts', true );
 		}
