@@ -1,0 +1,894 @@
+/* Page builder screens: the start screen (built on the Home page screen's
+   hero-admin.css) and the editor, a side panel beside the page itself. */
+
+.bdh-bar__kicker a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.bdh-bar__kicker a:hover {
+	color: #fff;
+}
+
+.bdpb-state {
+	padding: 5px 12px;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.1);
+	color: rgba(255, 255, 255, 0.85);
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+}
+
+.bdpb-state--publish {
+	background: rgba(19, 121, 91, 0.25);
+	color: #7fe0bd;
+}
+
+/* Start screen ------------------------------------------------------------- */
+
+.bdpb-start__grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+	align-items: start;
+	gap: 24px;
+	max-width: 1280px;
+	margin: 0 auto;
+	padding: 0 28px;
+}
+
+.bdpb-layouts {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	margin: 6px 0 22px;
+}
+
+.bdpb-layout {
+	position: relative;
+	display: grid;
+	gap: 4px;
+	padding: 18px;
+	border-radius: 18px;
+	background: var(--h-soft);
+	box-shadow: inset 0 0 0 1.5px var(--h-line);
+	cursor: pointer;
+	transition: box-shadow 0.15s, background 0.15s, transform 0.15s;
+}
+
+.bdpb-layout:hover {
+	transform: translateY(-2px);
+}
+
+.bdpb-layout input {
+	position: absolute;
+	opacity: 0;
+}
+
+.bdpb-layout:has(input:checked) {
+	background: #fff;
+	box-shadow: inset 0 0 0 2px var(--h-accent), 0 16px 30px -22px rgba(200, 16, 46, 0.8);
+}
+
+.bdpb-layout:has(input:focus-visible) {
+	outline: 2px solid var(--h-accent);
+	outline-offset: 2px;
+}
+
+.bdpb-layout__icon {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	margin-bottom: 8px;
+	border-radius: 12px;
+	background: var(--h-ink);
+	color: #fff;
+}
+
+.bdpb-layout:has(input:checked) .bdpb-layout__icon {
+	background: var(--h-accent);
+}
+
+.bdpb-layout strong {
+	font-size: 15px;
+}
+
+.bdpb-layout small {
+	color: var(--h-muted);
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+.bdpb-pages {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.bdpb-pages li {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin: 0;
+	padding: 12px 0;
+	border-top: 1px solid var(--h-line);
+}
+
+.bdpb-pages li:first-child {
+	border-top: 0;
+}
+
+.bdpb-pages li > a:first-child {
+	display: grid;
+	flex: 1;
+	min-width: 0;
+	color: var(--h-ink);
+	text-decoration: none;
+}
+
+.bdpb-pages li > a:first-child:hover strong {
+	color: var(--h-accent);
+}
+
+.bdpb-pages small {
+	color: var(--h-muted);
+	font-size: 12.5px;
+}
+
+.bdh select {
+	width: 100%;
+	max-width: none;
+	min-height: 44px;
+	padding: 0 14px;
+	border: 1.5px solid var(--h-line);
+	border-radius: 12px;
+	font-family: var(--h-sans);
+	font-size: 15px;
+}
+
+.bdh select:focus {
+	border-color: var(--h-ink);
+	box-shadow: none;
+}
+
+/* Small square icon buttons: move, duplicate, delete */
+
+.bdpb-icon-btn {
+	display: inline-grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	border: 0;
+	border-radius: 10px;
+	background: #fff;
+	color: var(--h-ink);
+	box-shadow: inset 0 0 0 1px var(--h-line);
+	cursor: pointer;
+	transition: background 0.15s, color 0.15s;
+}
+
+.bdpb-icon-btn:hover {
+	background: var(--h-ink);
+	color: #fff;
+}
+
+.bdpb-icon-btn--danger:hover {
+	background: var(--h-accent);
+}
+
+.bdpb-icon-btn:disabled {
+	opacity: 0.35;
+	pointer-events: none;
+}
+
+.bdpb-icon-btn svg {
+	width: 16px;
+	height: 16px;
+}
+
+/* Repeatable items (cards, people, questions…) ----------------------------- */
+
+.bdpb-items {
+	display: grid;
+	gap: 10px;
+}
+
+.bdpb-item {
+	border-radius: 16px;
+	background: var(--h-soft);
+	box-shadow: inset 0 0 0 1px var(--h-line);
+}
+
+.bdpb-item__head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 8px 6px 4px;
+}
+
+.bdpb-item__toggle {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	padding: 4px 8px;
+	border: 0;
+	background: none;
+	color: var(--h-ink);
+	font-family: var(--h-sans);
+	font-size: 14px;
+	font-weight: 700;
+	text-align: left;
+	cursor: pointer;
+}
+
+.bdpb-item__toggle .bdh-item__num {
+	min-width: 28px;
+	font-size: 22px;
+	line-height: 1;
+}
+
+.bdpb-item__title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bdpb-item__toggle::after {
+	content: "";
+	flex: none;
+	width: 8px;
+	height: 8px;
+	margin-left: auto;
+	border-right: 2px solid currentColor;
+	border-bottom: 2px solid currentColor;
+	transform: rotate(45deg) translateY(-2px);
+	transition: transform 0.2s;
+}
+
+.bdpb-item.is-open .bdpb-item__toggle::after {
+	transform: rotate(225deg) translateY(-2px);
+}
+
+.bdpb-item__tools {
+	display: flex;
+	gap: 4px;
+}
+
+.bdpb-item__tools .bdpb-icon-btn {
+	width: 30px;
+	height: 30px;
+	border-radius: 8px;
+}
+
+.bdpb-item__body {
+	display: none;
+	padding: 6px 16px 4px;
+}
+
+.bdpb-item.is-open .bdpb-item__body {
+	display: block;
+}
+
+.bdpb-item .bdh-photo__thumb {
+	width: 120px;
+	height: 80px;
+}
+
+.bdpb-items__add {
+	justify-self: start;
+	gap: 6px;
+}
+
+.bdpb-items__add svg {
+	width: 16px;
+	height: 16px;
+}
+
+.bdpb-photos li {
+	height: 86px;
+	padding: 0;
+	overflow: visible;
+}
+
+.bdpb-photos img {
+	width: 100%;
+	height: 100%;
+	border-radius: 12px;
+	object-fit: cover;
+	mix-blend-mode: normal;
+}
+
+@media (max-width: 960px) {
+	.bdpb-start__grid {
+		grid-template-columns: 1fr;
+		padding: 0 12px;
+	}
+}
+
+@media (max-width: 600px) {
+	.bdpb-layouts {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* The HTML section's code box. */
+.bdh textarea.bdpb-code {
+	min-height: 220px;
+	background: #0f1117;
+	color: #e7e3da;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 12.5px;
+	line-height: 1.55;
+	tab-size: 2;
+}
+
+/* Editor: full screen, panel on the left, the page on the right ------------- */
+
+body.bdpbx-screen {
+	overflow: hidden;
+}
+
+body.bdpbx-screen #wpadminbar,
+body.bdpbx-screen #adminmenumain,
+body.bdpbx-screen #wpfooter,
+body.bdpbx-screen #wpbody-content > .notice,
+body.bdpbx-screen #wpbody-content > .update-nag {
+	display: none;
+}
+
+html.wp-toolbar:has(body.bdpbx-screen) {
+	padding-top: 0;
+}
+
+.bdpbx {
+	position: fixed;
+	z-index: 99990;
+	inset: 0;
+	display: grid;
+	grid-template-columns: 340px minmax(0, 1fr);
+	background: #e9e4da;
+}
+
+.bdpbx-panel {
+	display: grid;
+	grid-template-rows: auto auto minmax(0, 1fr) auto;
+	min-height: 0;
+	background: #fff;
+	box-shadow: 1px 0 0 var(--h-line), 12px 0 40px -30px rgba(11, 13, 18, 0.5);
+}
+
+.bdpbx-top {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 14px 16px;
+	background: var(--h-ink);
+	color: #fff;
+}
+
+.bdpbx-back {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	background: rgba(255, 255, 255, 0.08);
+	color: #fff;
+}
+
+.bdpbx-back:hover {
+	background: var(--h-accent);
+	color: #fff;
+}
+
+.bdpbx-top__name {
+	display: grid;
+	flex: 1;
+	min-width: 0;
+}
+
+.bdpbx-top__name span {
+	color: #ff5468;
+	font-size: 10.5px;
+	font-stretch: 75%;
+	font-weight: 800;
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+}
+
+.bdpbx-top__name strong {
+	overflow: hidden;
+	font-family: var(--h-display);
+	font-size: 22px;
+	font-weight: 900;
+	line-height: 1.05;
+	text-overflow: ellipsis;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.bdpbx-pill {
+	flex: none;
+	padding: 4px 10px;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.1);
+	color: rgba(255, 255, 255, 0.85);
+	font-size: 11.5px;
+	font-weight: 700;
+}
+
+.bdpbx-pill[data-status="publish"] {
+	background: rgba(19, 121, 91, 0.3);
+	color: #7fe0bd;
+}
+
+.bdpbx-tabs {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	border-bottom: 1px solid var(--h-line);
+}
+
+.bdpbx-tabs button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 13px 6px 11px;
+	border: 0;
+	border-bottom: 3px solid transparent;
+	background: none;
+	color: var(--h-muted);
+	font-family: var(--h-sans);
+	font-size: 13.5px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.bdpbx-tabs button svg {
+	width: 16px;
+	height: 16px;
+}
+
+.bdpbx-tabs button:hover {
+	color: var(--h-ink);
+}
+
+.bdpbx-tabs button.is-active {
+	border-bottom-color: var(--h-accent);
+	color: var(--h-ink);
+}
+
+.bdpbx-body {
+	min-height: 0;
+	padding: 18px 18px 28px;
+	overflow-y: auto;
+}
+
+.bdpbx-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	margin-bottom: 16px;
+}
+
+.bdpbx-head__icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 12px;
+	background: var(--h-accent);
+	color: #fff;
+}
+
+.bdh .bdpbx-head h2 {
+	margin: 0;
+	padding: 0;
+	font-family: var(--h-display);
+	font-size: 22px;
+	font-weight: 900;
+	line-height: 1.1;
+	text-transform: uppercase;
+}
+
+.bdpbx-head p {
+	margin: 3px 0 0;
+	color: var(--h-muted);
+	font-size: 13px;
+	line-height: 1.45;
+}
+
+.bdpbx-cancel {
+	margin: -6px 0 14px;
+}
+
+.bdpbx-crumb {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0 0 12px -4px;
+	padding: 4px 6px;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: var(--h-muted);
+	font-family: var(--h-sans);
+	font-size: 13px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.bdpbx-crumb svg {
+	width: 15px;
+	height: 15px;
+}
+
+.bdpbx-crumb:hover {
+	background: var(--h-paper);
+	color: var(--h-ink);
+}
+
+.bdpbx-small {
+	margin: 0 0 16px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: var(--h-soft);
+	color: var(--h-muted);
+	font-size: 12.5px;
+	line-height: 1.5;
+}
+
+.bdpbx-small--warn {
+	background: #fff4e5;
+	color: #8a5300;
+}
+
+.bdpbx-links {
+	font-size: 13px;
+}
+
+.bdpbx-actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 14px;
+}
+
+.bdpbx-actions .bdh-btn {
+	gap: 6px;
+	flex: 1;
+}
+
+.bdpbx-actions svg {
+	width: 16px;
+	height: 16px;
+}
+
+/* Fields fit the narrow panel. */
+.bdpbx .bdh-row {
+	grid-template-columns: 1fr;
+}
+
+.bdpbx .bdh-field {
+	margin-bottom: 16px;
+}
+
+.bdpbx .bdh-seg {
+	display: flex;
+}
+
+.bdpbx .bdh-seg label {
+	flex: 1;
+	justify-content: center;
+	padding-right: 8px;
+	padding-left: 8px;
+	text-align: center;
+}
+
+.bdpbx .bdh-photo__thumb {
+	width: 132px;
+	height: 88px;
+}
+
+/* Section tiles to drag onto the page. */
+.bdpbx-tiles {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
+
+.bdpbx-tile {
+	display: grid;
+	justify-items: center;
+	gap: 8px;
+	padding: 16px 8px 14px;
+	border: 0;
+	border-radius: 14px;
+	background: var(--h-soft);
+	color: var(--h-ink);
+	box-shadow: inset 0 0 0 1px var(--h-line);
+	font-family: var(--h-sans);
+	font-size: 13px;
+	line-height: 1.25;
+	text-align: center;
+	cursor: grab;
+	transition: box-shadow 0.15s, background 0.15s, transform 0.15s;
+}
+
+.bdpbx-tile:hover,
+.bdpbx-tile:focus-visible {
+	background: #fff;
+	box-shadow: inset 0 0 0 2px var(--h-accent), 0 14px 26px -18px rgba(200, 16, 46, 0.7);
+	transform: translateY(-2px);
+}
+
+.bdpbx-tile:active {
+	cursor: grabbing;
+}
+
+.bdpbx-tile__icon {
+	display: grid;
+	place-items: center;
+	width: 42px;
+	height: 42px;
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 0 0 1px var(--h-line);
+	transition: background 0.15s, color 0.15s;
+}
+
+.bdpbx-tile:hover .bdpbx-tile__icon {
+	background: var(--h-accent);
+	color: #fff;
+	box-shadow: none;
+}
+
+/* Layers */
+.bdpbx-layers {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.bdpbx-layers li {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0;
+	padding: 4px;
+	border-radius: 12px;
+	background: var(--h-soft);
+	box-shadow: inset 0 0 0 1px var(--h-line);
+}
+
+.bdpbx-layers li.is-off {
+	opacity: 0.5;
+}
+
+.bdpbx-layer {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	padding: 6px;
+	border: 0;
+	border-radius: 9px;
+	background: none;
+	color: var(--h-ink);
+	font-family: var(--h-sans);
+	text-align: left;
+	cursor: pointer;
+}
+
+.bdpbx-layer:hover {
+	background: #fff;
+}
+
+.bdpbx-layer__icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 9px;
+	background: #fff;
+	box-shadow: 0 0 0 1px var(--h-line);
+}
+
+.bdpbx-layer__icon svg {
+	width: 16px;
+	height: 16px;
+}
+
+.bdpbx-layer__text {
+	display: grid;
+	min-width: 0;
+}
+
+.bdpbx-layer__text strong {
+	font-size: 13.5px;
+}
+
+.bdpbx-layer__text small {
+	overflow: hidden;
+	color: var(--h-muted);
+	font-size: 12px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bdpbx-layer__tools {
+	display: flex;
+	gap: 2px;
+}
+
+.bdpbx-layer__tools .bdpb-icon-btn {
+	width: 28px;
+	height: 28px;
+}
+
+.bdpb-item__toggle.is-plain {
+	cursor: default;
+}
+
+.bdpb-item__toggle.is-plain::after {
+	display: none;
+}
+
+/* Save bar */
+.bdpbx-foot {
+	padding: 12px 16px 14px;
+	border-top: 1px solid var(--h-line);
+	background: #fff;
+}
+
+.bdpbx-note {
+	min-height: 18px;
+	margin: 0 0 8px;
+	color: var(--h-muted);
+	font-size: 12.5px;
+	font-weight: 600;
+}
+
+.bdpbx-note.is-bad {
+	color: var(--h-accent);
+}
+
+.bdpbx-foot__buttons {
+	display: flex;
+	gap: 8px;
+}
+
+.bdpbx-foot__buttons .bdh-btn {
+	flex: 1;
+	padding: 0 12px;
+}
+
+.bdpbx-foot__buttons .bdh-btn[hidden] {
+	display: none;
+}
+
+.bdpbx-foot .bdh-btn--ghost {
+	border-color: var(--h-line);
+}
+
+.bdpbx-foot .bdh-btn--ghost:hover {
+	border-color: var(--h-ink);
+}
+
+.bdpbx-foot .bdh-btn:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
+
+/* The canvas */
+.bdpbx-canvas {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	min-width: 0;
+	min-height: 0;
+}
+
+.bdpbx-canvas__bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 10px 18px;
+}
+
+.bdpbx-canvas__bar p {
+	margin: 0;
+	color: var(--h-muted);
+	font-size: 13px;
+}
+
+.bdpbx-canvas__bar .bdh-device button {
+	display: grid;
+	place-items: center;
+	padding: 6px 12px;
+}
+
+.bdpbx-canvas__bar .bdh-device svg {
+	width: 17px;
+	height: 17px;
+}
+
+.bdpbx-stage {
+	position: relative;
+	display: flex;
+	justify-content: center;
+	min-height: 0;
+	padding: 0 18px 18px;
+}
+
+.bdpbx-stage iframe {
+	width: 100%;
+	height: 100%;
+	border: 0;
+	border-radius: 14px;
+	background: #fff;
+	box-shadow: 0 30px 60px -40px rgba(11, 13, 18, 0.6), 0 0 0 1px rgba(11, 13, 18, 0.06);
+	transition: width 0.3s;
+}
+
+.bdpbx-stage[data-device="tablet"] iframe {
+	width: 820px;
+	max-width: 100%;
+}
+
+.bdpbx-stage[data-device="mobile"] iframe {
+	width: 390px;
+	max-width: 100%;
+}
+
+.bdpbx-loading {
+	position: absolute;
+	inset: 0 18px 18px;
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 14px;
+	border-radius: 14px;
+	background: #fff;
+	color: var(--h-muted);
+	font-weight: 700;
+}
+
+.bdpbx-loading[hidden] {
+	display: none;
+}
+
+.bdpbx-loading span {
+	width: 34px;
+	height: 34px;
+	border: 3px solid var(--h-line);
+	border-top-color: var(--h-accent);
+	border-radius: 50%;
+	animation: bdpbx-spin 0.8s linear infinite;
+}
+
+@keyframes bdpbx-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (max-width: 900px) {
+	.bdpbx {
+		grid-template-columns: 300px minmax(0, 1fr);
+	}
+
+	.bdpbx-canvas__bar p {
+		display: none;
+	}
+}

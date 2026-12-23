@@ -5,11 +5,12 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BDC_VERSION', '1.18.0' );
+define( 'BDC_VERSION', '1.20.2' );
 
 require_once get_template_directory() . '/inc/template-tags.php';
 require_once get_template_directory() . '/inc/customizer.php';
 require_once get_template_directory() . '/inc/home-settings.php';
+require_once get_template_directory() . '/inc/page-builder.php';
 require_once get_template_directory() . '/inc/content-links.php';
 require_once get_template_directory() . '/inc/seo.php';
 

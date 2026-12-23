@@ -6,7 +6,8 @@
 	// Scroll reveal: sections, cards and photos rise into view.
 	var revealTargets = document.querySelectorAll(
 		'.entry-content > *, .entry-content .wp-block-column, .entry-content .wp-block-gallery > figure, ' +
-		'.entry-content .awardees li, .entry-content .gallery-index > .wp-block-group, .gcard, .ecard, .sibling, .speaker, .highlight, .ft'
+		'.entry-content .awardees li, .entry-content .gallery-index > .wp-block-group, .gcard, .ecard, .sibling, .speaker, .highlight, .ft, ' +
+		'.pb-card, .pb-person, .pb-gallery figure, .pb-stat, .pb-media__photo, .pb-faq__item'
 	);
 	if ( revealTargets.length && 'IntersectionObserver' in window && ! prefersReduced ) {
 		document.documentElement.classList.add( 'has-reveal' );
@@ -28,7 +29,7 @@
 	}
 
 	// Photo viewer for galleries: arrows, keys, swipe, thumbnails.
-	var galleryImages = document.querySelectorAll( '.entry-content .wp-block-gallery:not(.is-style-logos) figure img' );
+	var galleryImages = document.querySelectorAll( '.entry-content .wp-block-gallery:not(.is-style-logos) figure img, .pb-gallery figure img' );
 	if ( galleryImages.length ) {
 		var biggest = function ( img ) {
 			var best = img.currentSrc || img.src;
@@ -101,7 +102,7 @@
 		};
 
 		var open = function ( img ) {
-			var gallery = img.closest( '.wp-block-gallery' );
+			var gallery = img.closest( '.wp-block-gallery, .pb-gallery' );
 			set = Array.prototype.slice.call( gallery.querySelectorAll( 'figure img' ) );
 			lbThumbs.innerHTML = '';
 			set.forEach( function ( item, i ) {
