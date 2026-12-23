@@ -4520,6 +4520,40 @@ body.lb-open {
 	text-transform: uppercase;
 }
 
+/* Column headings are buttons so they can fold away on phones; on wider screens they read as plain headings. */
+.site-footer__toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-align: left;
+	text-transform: inherit;
+	cursor: default;
+}
+
+.site-footer__chev {
+	display: none;
+	color: var(--accent-light);
+	transition: transform 0.3s var(--ease);
+}
+
+.site-footer__panel {
+	display: grid;
+	grid-template-rows: 1fr;
+	transition: grid-template-rows 0.35s var(--ease);
+}
+
+.site-footer__panel > div {
+	min-height: 0;
+	overflow: hidden;
+}
+
 .site-footer .menu,
 .footer-menu,
 .footer-contact {
@@ -5562,6 +5596,48 @@ body.lb-open {
 
 	.site-footer__grid {
 		grid-template-columns: 1fr;
+		gap: 0;
+	}
+
+	.site-footer__brand {
+		padding-bottom: 24px;
+	}
+
+	/* Each column folds into a row that opens on tap. */
+	.site-footer__col {
+		border-top: 1px solid var(--line-dark);
+	}
+
+	.site-footer__col:last-child {
+		border-bottom: 1px solid var(--line-dark);
+	}
+
+	.site-footer__col .site-footer__title {
+		margin: 0;
+	}
+
+	.site-footer__toggle {
+		min-height: 56px;
+		cursor: pointer;
+	}
+
+	.site-footer__chev {
+		display: block;
+	}
+
+	.site-footer__panel > div > ul {
+		padding-bottom: 20px;
+	}
+
+	/* Hidden links also leave the tab order once the fold has closed. */
+	.has-footer-fold .site-footer__col:not(.is-open) .site-footer__panel {
+		grid-template-rows: 0fr;
+		visibility: hidden;
+		transition: grid-template-rows 0.35s var(--ease), visibility 0s 0.35s;
+	}
+
+	.has-footer-fold .site-footer__col.is-open .site-footer__chev {
+		transform: rotate(180deg);
 	}
 
 	

@@ -8,8 +8,9 @@
 			<?php bdc_social_links(); ?>
 		</div>
 
-		<div>
-			<h2 class="site-footer__title"><?php esc_html_e( 'Explore', 'bdconf' ); ?></h2>
+		<div class="site-footer__col" data-footer-col>
+			<h2 class="site-footer__title"><button type="button" class="site-footer__toggle" aria-expanded="true" aria-controls="footer-explore"><?php esc_html_e( 'Explore', 'bdconf' ); ?><svg class="site-footer__chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h2>
+			<div class="site-footer__panel" id="footer-explore"><div>
 			<?php
 			wp_nav_menu(
 				array(
@@ -21,10 +22,12 @@
 				)
 			);
 			?>
+			</div></div>
 		</div>
 
-		<div>
-			<h2 class="site-footer__title"><?php esc_html_e( 'Events', 'bdconf' ); ?></h2>
+		<div class="site-footer__col" data-footer-col>
+			<h2 class="site-footer__title"><button type="button" class="site-footer__toggle" aria-expanded="true" aria-controls="footer-events"><?php esc_html_e( 'Events', 'bdconf' ); ?><svg class="site-footer__chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h2>
+			<div class="site-footer__panel" id="footer-events"><div>
 			<ul class="footer-menu">
 				<?php if ( bdc_events_active() ) : ?>
 					<li><a href="<?php echo esc_url( get_post_type_archive_link( 'bd_event' ) ); ?>"><?php esc_html_e( 'Upcoming events', 'bdconf' ); ?></a></li>
@@ -33,10 +36,12 @@
 				<?php endif; ?>
 				<li><a href="<?php echo esc_url( bdc_mod( 'partner_url' ) ); ?>"><?php esc_html_e( 'Partner with us', 'bdconf' ); ?></a></li>
 			</ul>
+			</div></div>
 		</div>
 
-		<div>
-			<h2 class="site-footer__title"><?php esc_html_e( 'Contact', 'bdconf' ); ?></h2>
+		<div class="site-footer__col" data-footer-col>
+			<h2 class="site-footer__title"><button type="button" class="site-footer__toggle" aria-expanded="true" aria-controls="footer-contact"><?php esc_html_e( 'Contact', 'bdconf' ); ?><svg class="site-footer__chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h2>
+			<div class="site-footer__panel" id="footer-contact"><div>
 			<ul class="footer-contact">
 				<?php if ( bdc_mod( 'email' ) ) : ?>
 					<li><?php echo bdc_icon( 'mail' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><a href="mailto:<?php echo esc_attr( antispambot( bdc_mod( 'email' ) ) ); ?>"><?php echo esc_html( antispambot( bdc_mod( 'email' ) ) ); ?></a></li>
@@ -48,6 +53,7 @@
 					<li><?php echo bdc_icon( 'pin' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span><?php echo nl2br( esc_html( bdc_mod( 'address' ) ) ); ?></span></li>
 				<?php endif; ?>
 			</ul>
+			</div></div>
 		</div>
 	</div>
 

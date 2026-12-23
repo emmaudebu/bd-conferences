@@ -233,6 +233,30 @@
 		update();
 	} );
 
+	// Footer columns fold away on phones; each heading opens its links.
+	var footerCols = document.querySelectorAll( '[data-footer-col]' );
+	if ( footerCols.length ) {
+		var phone = window.matchMedia( '(max-width: 600px)' );
+		var syncFooter = function () {
+			footerCols.forEach( function ( col ) {
+				col.querySelector( '.site-footer__toggle' ).setAttribute( 'aria-expanded', ! phone.matches || col.classList.contains( 'is-open' ) ? 'true' : 'false' );
+			} );
+		};
+		footerCols[ 0 ].closest( '.site-footer' ).classList.add( 'has-footer-fold' );
+		footerCols.forEach( function ( col ) {
+			col.querySelector( '.site-footer__toggle' ).addEventListener( 'click', function () {
+				if ( phone.matches ) {
+					col.classList.toggle( 'is-open' );
+					syncFooter();
+				}
+			} );
+		} );
+		if ( phone.addEventListener ) {
+			phone.addEventListener( 'change', syncFooter );
+		}
+		syncFooter();
+	}
+
 	// Header shadow once the page scrolls.
 	var header = document.querySelector( '[data-header]' );
 	if ( header ) {
@@ -510,9 +534,11 @@
 		window.addEventListener( 'resize', update );
 		update();
 
-		// Drag with the mouse on desktop (touch scrolls natively).
+		// Drag with the mouse on desktop (touch scrolls natively). It only becomes a drag
+		// once the mouse moves: until then a press is a normal click that opens the card.
 		var startX = 0;
 		var startLeft = 0;
+		var pressed = false;
 		var moved = false;
 		track.addEventListener( 'pointerdown', function ( event ) {
 			if ( event.pointerType !== 'mouse' || event.button !== 0 ) {
@@ -520,19 +546,25 @@
 			}
 			startX = event.clientX;
 			startLeft = track.scrollLeft;
+			pressed = true;
 			moved = false;
-			track.setPointerCapture( event.pointerId );
-			track.classList.add( 'is-dragging' );
 		} );
 		track.addEventListener( 'pointermove', function ( event ) {
-			if ( ! track.classList.contains( 'is-dragging' ) ) {
+			if ( ! pressed ) {
 				return;
 			}
 			var dx = event.clientX - startX;
-			moved = moved || Math.abs( dx ) > 5;
-			track.scrollLeft = startLeft - dx;
+			if ( ! moved && Math.abs( dx ) > 5 ) {
+				moved = true;
+				track.setPointerCapture( event.pointerId );
+				track.classList.add( 'is-dragging' );
+			}
+			if ( moved ) {
+				track.scrollLeft = startLeft - dx;
+			}
 		} );
 		var endDrag = function () {
+			pressed = false;
 			if ( ! track.classList.contains( 'is-dragging' ) ) {
 				return;
 			}
