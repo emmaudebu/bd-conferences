@@ -631,6 +631,30 @@ function bde_format_value( $value ) {
  * @param array[]  $fields  The form's fields.
  * @return array{columns: array<string,string>, rows: array<int, array<string,mixed>>}
  */
+/**
+ * A sent-from address without its query string or #fragment, so one page counts once
+ * however it was reached.
+ */
+function bde_source_key( $url ) {
+	$url = (string) strtok( (string) $url, '?#' );
+	return '' === $url ? '' : trailingslashit( $url );
+}
+
+/**
+ * The page a form was sent from, by its title when it is one of the site's pages.
+ */
+function bde_source_label( $url ) {
+	if ( untrailingslashit( bde_source_key( $url ) ) === untrailingslashit( home_url( '/' ) ) ) {
+		return __( 'Home page', 'bd-events' );
+	}
+	$id = url_to_postid( $url );
+	if ( $id ) {
+		return get_the_title( $id );
+	}
+	$path = wp_parse_url( $url, PHP_URL_PATH );
+	return $path ? $path : $url;
+}
+
 function bde_entries_table_data( array $entries, array $fields ) {
 	$columns = bde_field_labels( $fields );
 	$rows    = array();
@@ -651,6 +675,7 @@ function bde_entries_table_data( array $entries, array $fields ) {
 		$row['_email']      = (string) $entry->email;
 		$row['_name']       = trim( $entry->first_name . ' ' . $entry->last_name );
 		$row['_registered'] = get_date_from_gmt( $entry->created_at, 'Y-m-d H:i' );
+		$row['_source']     = isset( $entry->source_url ) ? (string) $entry->source_url : '';
 		$rows[]             = $row;
 	}
 	return array(

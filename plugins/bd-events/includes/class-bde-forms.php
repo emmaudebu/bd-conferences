@@ -735,7 +735,7 @@ class BDE_Forms {
 		} else {
 			$settings = self::form_settings( $target );
 			BDE_Contacts::upsert( $contact, 'newsletter' === $settings['type'] ? 'newsletter' : 'form', ! empty( $settings['newsletter'] ) || 'newsletter' === $settings['type'] );
-			self::notify( $target, $fields, $values, $contact, $entry_id );
+			self::notify( $target, $fields, $values, $contact, $entry_id, isset( $post['bdf_page'] ) ? esc_url_raw( $post['bdf_page'] ) : '' );
 			do_action( 'bde_form_submitted', $target, $entry_id, $values, $contact );
 			$message = $settings['success'];
 		}
@@ -876,7 +876,7 @@ class BDE_Forms {
 	/**
 	 * Email the people listed in the form's settings, with Reply-To set to the person who wrote.
 	 */
-	private static function notify( $form_id, array $fields, array $values, array $contact, $entry_id = 0 ) {
+	private static function notify( $form_id, array $fields, array $values, array $contact, $entry_id = 0, $source = '' ) {
 		$settings = self::form_settings( $form_id );
 		$to       = array_filter( array_map( 'trim', explode( ',', (string) $settings['notify'] ) ), 'is_email' );
 		if ( ! $to ) {
@@ -890,6 +890,10 @@ class BDE_Forms {
 					: nl2br( esc_html( bde_format_value( $values[ $id ] ) ) );
 				$rows .= '<tr><td style="padding:10px 14px;border-bottom:1px solid #eee;color:#646a77;font-size:13px;width:34%;vertical-align:top">' . esc_html( $label ) . '</td><td style="padding:10px 14px;border-bottom:1px solid #eee;font-size:15px;color:#0b0d12">' . $cell . '</td></tr>';
 			}
+		}
+		if ( $source ) {
+			// The same form can sit on several pages; say which one this came from.
+			$rows .= '<tr><td style="padding:10px 14px;border-bottom:1px solid #eee;color:#646a77;font-size:13px;width:34%;vertical-align:top">' . esc_html__( 'Sent from', 'bd-events' ) . '</td><td style="padding:10px 14px;border-bottom:1px solid #eee;font-size:15px;color:#0b0d12"><a href="' . esc_url( $source ) . '" style="color:#c8102e">' . esc_html( bde_source_label( $source ) ) . '</a></td></tr>';
 		}
 		$title   = get_the_title( $form_id );
 		/* translators: %s: form name */

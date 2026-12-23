@@ -334,7 +334,7 @@ class BDE_Form_Builder {
 	/**
 	 * Which entries the screen (or export) shows: one form, or one event's registrations.
 	 *
-	 * @return array{form:int, event:int, search:string}
+	 * @return array{form:int, event:int, search:string, page:string}
 	 */
 	private static function entries_query() {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended
@@ -346,6 +346,9 @@ class BDE_Form_Builder {
 			$event = 'event' === $m[1] ? (int) $m[2] : 0;
 		}
 		$search = isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '';
+		// The page the entries were sent from: its address, or "none" for entries that didn't record one.
+		$page = isset( $_REQUEST['sent_from'] ) ? wp_unslash( $_REQUEST['sent_from'] ) : '';
+		$page = 'none' === $page ? 'none' : bde_source_key( esc_url_raw( $page ) );
 		// phpcs:enable
 		if ( ! $form && ! $event ) {
 			$forms = get_posts( array( 'post_type' => BDE_Forms::POST_TYPE, 'post_status' => 'any', 'numberposts' => 1, 'fields' => 'ids' ) );
@@ -355,14 +358,78 @@ class BDE_Form_Builder {
 			'form'   => $form,
 			'event'  => $event,
 			'search' => $search,
+			'page'   => $page,
 		);
+	}
+
+	/**
+	 * SQL for the form (or event) being looked at, without the page filter.
+	 */
+	private static function source_where( array $q ) {
+		global $wpdb;
+		$where = $q['event'] ? $wpdb->prepare( 'event_id = %d', $q['event'] ) : $wpdb->prepare( 'form_id = %d', $q['form'] );
+		return $where . " AND status <> 'trash'";
+	}
+
+	/**
+	 * The pages this form's entries were sent from, for the filter.
+	 *
+	 * @return array<string, array{label:string, count:int}> Page address (or "none") => label and count.
+	 */
+	private static function page_options( array $q ) {
+		global $wpdb;
+		$t     = bde_entries_table();
+		$rows  = $wpdb->get_results( "SELECT source_url, COUNT(*) AS n FROM $t WHERE " . self::source_where( $q ) . ' GROUP BY source_url' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- prepared in source_where().
+		$pages = array();
+		$none  = 0;
+		foreach ( $rows as $row ) {
+			$key = bde_source_key( $row->source_url );
+			if ( '' === $key ) {
+				$none += (int) $row->n;
+				continue;
+			}
+			if ( ! isset( $pages[ $key ] ) ) {
+				$pages[ $key ] = array(
+					'label' => bde_source_label( $key ),
+					'count' => 0,
+				);
+			}
+			$pages[ $key ]['count'] += (int) $row->n;
+		}
+		uasort(
+			$pages,
+			function ( $a, $b ) {
+				return strcasecmp( $a['label'], $b['label'] );
+			}
+		);
+		if ( $none ) {
+			$pages['none'] = array(
+				'label' => __( 'Not recorded (older entries)', 'bd-events' ),
+				'count' => $none,
+			);
+		}
+		return $pages;
 	}
 
 	private static function fetch_entries( array $q, $limit = 0, $offset = 0 ) {
 		global $wpdb;
 		$t     = bde_entries_table();
-		$where = $q['event'] ? $wpdb->prepare( 'event_id = %d', $q['event'] ) : $wpdb->prepare( 'form_id = %d', $q['form'] );
-		$where .= " AND status <> 'trash'";
+		$where = self::source_where( $q );
+		if ( 'none' === $q['page'] ) {
+			$where .= " AND source_url = ''";
+		} elseif ( '' !== $q['page'] ) {
+			// The page with or without a trailing slash, query string or #fragment.
+			$bare   = untrailingslashit( $q['page'] );
+			$where .= $wpdb->prepare(
+				' AND (source_url IN (%s, %s) OR source_url LIKE %s OR source_url LIKE %s OR source_url LIKE %s OR source_url LIKE %s)',
+				$q['page'],
+				$bare,
+				$wpdb->esc_like( $q['page'] ) . '?%',
+				$wpdb->esc_like( $bare ) . '?%',
+				$wpdb->esc_like( $q['page'] ) . '#%',
+				$wpdb->esc_like( $bare ) . '#%'
+			);
+		}
 		if ( '' !== $q['search'] ) {
 			$like   = '%' . $wpdb->esc_like( $q['search'] ) . '%';
 			$where .= $wpdb->prepare( ' AND (email LIKE %s OR first_name LIKE %s OR last_name LIKE %s OR data LIKE %s)', $like, $like, $like, $like );
@@ -372,7 +439,13 @@ class BDE_Form_Builder {
 		$entries = $wpdb->get_results( "SELECT * FROM $t WHERE $where ORDER BY id DESC" . ( $limit ? $wpdb->prepare( ' LIMIT %d OFFSET %d', $limit, $offset ) : '' ) );
 		// phpcs:enable
 		$fields = $q['event'] ? bde_event_fields( $q['event'] ) : BDE_Forms::form_fields( $q['form'] );
-		return array( $total, bde_entries_table_data( $entries, $fields ) );
+		$data = bde_entries_table_data( $entries, $fields );
+		// Every entry says which page it was sent from (a page column at the end, also in the CSV).
+		$data['columns']['_page'] = __( 'Page', 'bd-events' );
+		foreach ( $data['rows'] as $i => $row ) {
+			$data['rows'][ $i ]['_page'] = '' === $row['_source'] ? '' : bde_source_label( $row['_source'] ) . ' (' . bde_source_key( $row['_source'] ) . ')';
+		}
+		return array( $total, $data );
 	}
 
 	public static function entries_page() {
@@ -383,8 +456,11 @@ class BDE_Form_Builder {
 		$forms    = get_posts( array( 'post_type' => BDE_Forms::POST_TYPE, 'post_status' => 'any', 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC' ) );
 		$events   = get_posts( array( 'post_type' => BDE_POST_TYPE, 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_bde_reg_mode', 'meta_value' => 'form' ) );
 		$current  = $q['event'] ? 'event:' . $q['event'] : 'form:' . $q['form'];
-		$cols     = array_slice( $data['columns'], 0, 5, true );
-		$base     = admin_url( 'edit.php?post_type=' . BDE_Forms::POST_TYPE . '&page=bde-entries&source=' . rawurlencode( $current ) . ( $q['search'] ? '&s=' . rawurlencode( $q['search'] ) : '' ) );
+		$fields   = array_diff_key( $data['columns'], array( '_page' => true ) );
+		$cols     = array_slice( $fields, 0, 5, true );
+		$pages    = self::page_options( $q );
+		$filters  = ( $q['search'] ? '&s=' . rawurlencode( $q['search'] ) : '' ) . ( $q['page'] ? '&sent_from=' . rawurlencode( $q['page'] ) : '' );
+		$base     = admin_url( 'edit.php?post_type=' . BDE_Forms::POST_TYPE . '&page=bde-entries&source=' . rawurlencode( $current ) . $filters );
 		?>
 		<div class="wrap bde-entries">
 			<h1 class="wp-heading-inline"><?php esc_html_e( 'Entries', 'bd-events' ); ?></h1>
@@ -410,9 +486,17 @@ class BDE_Form_Builder {
 						</optgroup>
 					<?php endif; ?>
 				</select>
+				<?php if ( $pages ) : ?>
+					<select name="sent_from" onchange="this.form.submit()" aria-label="<?php esc_attr_e( 'Sent from page', 'bd-events' ); ?>">
+						<option value=""><?php echo esc_html( sprintf( /* translators: %s: number of pages */ _n( 'All pages (%s)', 'All pages (%s)', count( $pages ), 'bd-events' ), number_format_i18n( count( $pages ) ) ) ); ?></option>
+						<?php foreach ( $pages as $key => $page ) : ?>
+							<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $q['page'], $key ); ?>><?php echo esc_html( $page['label'] . ' (' . number_format_i18n( $page['count'] ) . ')' ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				<?php endif; ?>
 				<input type="search" name="s" value="<?php echo esc_attr( $q['search'] ); ?>" placeholder="<?php esc_attr_e( 'Search entries…', 'bd-events' ); ?>">
 				<button type="submit" class="button"><?php esc_html_e( 'Search', 'bd-events' ); ?></button>
-				<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=bde_entries_export&source=' . rawurlencode( $current ) . ( $q['search'] ? '&s=' . rawurlencode( $q['search'] ) : '' ) ), 'bde_entries_export' ) ); ?>"><?php esc_html_e( 'Export CSV', 'bd-events' ); ?></a>
+				<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=bde_entries_export&source=' . rawurlencode( $current ) . $filters ), 'bde_entries_export' ) ); ?>"><?php esc_html_e( 'Export CSV', 'bd-events' ); ?></a>
 				<span class="bde-entries__count"><?php echo esc_html( sprintf( /* translators: %s: count */ _n( '%s entry', '%s entries', $total, 'bd-events' ), number_format_i18n( $total ) ) ); ?></span>
 			</form>
 
@@ -427,13 +511,14 @@ class BDE_Form_Builder {
 							<?php foreach ( $cols as $label ) : ?>
 								<th><?php echo esc_html( $label ); ?></th>
 							<?php endforeach; ?>
+							<th><?php esc_html_e( 'Page', 'bd-events' ); ?></th>
 							<th><?php esc_html_e( 'Received', 'bd-events' ); ?></th>
 							<th><span class="screen-reader-text"><?php esc_html_e( 'Details', 'bd-events' ); ?></span></th>
 						</tr>
 					</thead>
 					<tbody>
 						<?php if ( ! $data['rows'] ) : ?>
-							<tr><td colspan="<?php echo count( $cols ) + 3; ?>"><?php esc_html_e( 'No entries yet.', 'bd-events' ); ?></td></tr>
+							<tr><td colspan="<?php echo count( $cols ) + 4; ?>"><?php esc_html_e( 'No entries yet.', 'bd-events' ); ?></td></tr>
 						<?php endif; ?>
 						<?php foreach ( $data['rows'] as $row ) : ?>
 							<tr>
@@ -441,16 +526,27 @@ class BDE_Form_Builder {
 								<?php foreach ( array_keys( $cols ) as $key ) : ?>
 									<td><?php echo bde_entry_cell( $row, $key, 14 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in bde_entry_cell(). ?></td>
 								<?php endforeach; ?>
+								<td class="bde-entries__page">
+									<?php if ( '' !== $row['_source'] ) : ?>
+										<a href="<?php echo esc_url( add_query_arg( 'sent_from', rawurlencode( bde_source_key( $row['_source'] ) ), $base ) ); ?>" title="<?php esc_attr_e( 'Show only entries from this page', 'bd-events' ); ?>"><?php echo esc_html( bde_source_label( $row['_source'] ) ); ?></a>
+										<a class="bde-entries__open" href="<?php echo esc_url( $row['_source'] ); ?>" target="_blank" aria-label="<?php esc_attr_e( 'Open the page', 'bd-events' ); ?>">↗</a>
+									<?php else : ?>
+										<span class="bde-entries__none" title="<?php esc_attr_e( 'Older entries did not record their page', 'bd-events' ); ?>">—</span>
+									<?php endif; ?>
+								</td>
 								<td><?php echo esc_html( mysql2date( 'j M Y, g:i a', $row['_registered'] ) ); ?></td>
 								<td>
 									<details class="bde-entries__details">
 										<summary><?php esc_html_e( 'View', 'bd-events' ); ?></summary>
 										<dl>
-											<?php foreach ( $data['columns'] as $key => $label ) : ?>
+											<?php foreach ( $fields as $key => $label ) : ?>
 												<?php if ( isset( $row[ $key ] ) && '' !== $row[ $key ] ) : ?>
 													<dt><?php echo esc_html( $label ); ?></dt><dd><?php echo bde_entry_cell( $row, $key ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in bde_entry_cell(). ?></dd>
 												<?php endif; ?>
 											<?php endforeach; ?>
+											<?php if ( '' !== $row['_source'] ) : ?>
+												<dt><?php esc_html_e( 'Sent from', 'bd-events' ); ?></dt><dd><a href="<?php echo esc_url( $row['_source'] ); ?>" target="_blank"><?php echo esc_html( bde_source_label( $row['_source'] ) ); ?></a></dd>
+											<?php endif; ?>
 										</dl>
 									</details>
 								</td>

@@ -834,6 +834,32 @@ body.post-type-bd_form #poststuff .bdfs-card__head h2,
 	vertical-align: top;
 }
 
+/* The page an entry was sent from; clicking it filters to that page. */
+.bde-entries__page {
+	white-space: nowrap;
+}
+
+.bde-entries__page a {
+	color: #0b0d12;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.bde-entries__page a:hover {
+	color: #c8102e;
+	text-decoration: underline;
+}
+
+.bde-entries__page .bde-entries__open {
+	margin-left: 4px;
+	color: #646a77;
+	font-weight: 400;
+}
+
+.bde-entries__none {
+	color: #a0a5b0;
+}
+
 .bde-entries__details summary {
 	color: #c8102e;
 	font-weight: 700;
