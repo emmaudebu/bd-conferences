@@ -112,7 +112,8 @@ class BDE_Insights {
 				continue;
 			}
 			$groups['upcoming'][] = $row;
-			if ( ! $ready && ! bde_is_closed( $id ) ) {
+			// Drafts are parked on purpose, so only live and scheduled events can need attention.
+			if ( ! $ready && ! bde_is_closed( $id ) && in_array( $event->post_status, array( 'publish', 'future' ), true ) ) {
 				$groups['attention'][] = $row;
 			}
 		}
