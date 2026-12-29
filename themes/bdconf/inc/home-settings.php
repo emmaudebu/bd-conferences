@@ -127,6 +127,8 @@ class BDC_Home_Settings {
 				'previewNonce' => wp_create_nonce( 'bdc_home_preview' ),
 				'chooseImage'  => __( 'Choose a photo', 'bdconf' ),
 				'useImage'     => __( 'Use this photo', 'bdconf' ),
+				'chooseVideo'  => __( 'Choose a video', 'bdconf' ),
+				'useVideo'     => __( 'Use this video', 'bdconf' ),
 				'chooseLogos'  => __( 'Add partner logos', 'bdconf' ),
 				'useLogos'     => __( 'Add to the logo wall', 'bdconf' ),
 				'unsaved'      => __( 'You have unsaved changes.', 'bdconf' ),
@@ -141,7 +143,7 @@ class BDC_Home_Settings {
 
 	/**
 	 * Every setting on the screen and how to clean it.
-	 * Types: text, textarea, url, bool, image, ids, int:min:max, pick:a|b|c.
+	 * Types: text, textarea, url, bool, image, ids, color, int:min:max, pick:a|b|c.
 	 */
 	private static function schema() {
 		$schema = array(
@@ -164,6 +166,9 @@ class BDC_Home_Settings {
 			'hero_overlay'          => 'int:0:100',
 			'hero_height'           => 'pick:standard|compact|tall',
 			'hero_image'            => 'image',
+			'hero_video'            => 'image',
+			'hero_video_on'         => 'bool',
+			'hero_overlay_color'    => 'color',
 			'ticker_label'          => 'text',
 			'ticker_speed'          => 'pick:normal|slow|fast',
 			'stat1_label'           => 'text',
@@ -261,6 +266,9 @@ class BDC_Home_Settings {
 					break;
 				case 'image':
 					$out[ $key ] = absint( $raw );
+					break;
+				case 'color':
+					$out[ $key ] = sanitize_hex_color( $raw ) ? sanitize_hex_color( $raw ) : '#0b0d12';
 					break;
 				case 'ids':
 					$out[ $key ] = implode( ',', array_filter( array_map( 'absint', explode( ',', $raw ) ) ) );
@@ -367,6 +375,19 @@ class BDC_Home_Settings {
 		<?php
 	}
 
+	private static function color( $key, $label, $hint = '' ) {
+		$value = (string) bdc_mod( $key );
+		?>
+		<div class="bdh-field">
+			<label for="bdh-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?><?php echo $hint ? ' <span>' . esc_html( $hint ) . '</span>' : ''; ?></label>
+			<span class="bdh-color">
+				<input type="color" id="bdh-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $value ); ?>" data-bdh="<?php echo esc_attr( $key ); ?>">
+				<output data-bdh-out="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $value ); ?></output>
+			</span>
+		</div>
+		<?php
+	}
+
 	private static function toggle( $key, $label, $hint ) {
 		?>
 		<label class="bdh-switch">
@@ -377,16 +398,21 @@ class BDC_Home_Settings {
 		<?php
 	}
 
-	private static function image( $key, $label, $hint = '' ) {
-		$id  = (int) bdc_mod( $key );
-		$url = $id ? wp_get_attachment_image_url( $id, 'large' ) : '';
+	private static function image( $key, $label, $hint = '', $kind = 'image' ) {
+		$id   = (int) bdc_mod( $key );
+		$url  = $id && 'image' === $kind ? wp_get_attachment_image_url( $id, 'large' ) : '';
+		$file = $id && 'video' === $kind && wp_attachment_is( 'video', $id ) ? wp_basename( (string) get_attached_file( $id ) ) : '';
+		$id   = $url || $file ? $id : 0;
 		?>
-		<div class="bdh-field" data-bdh-image>
+		<div class="bdh-field" data-bdh-image="<?php echo esc_attr( $kind ); ?>">
 			<span class="bdh-label"><?php echo esc_html( $label ); ?><?php echo $hint ? ' <span>' . esc_html( $hint ) . '</span>' : ''; ?></span>
 			<input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo (int) $id; ?>" data-bdh="<?php echo esc_attr( $key ); ?>">
 			<div class="bdh-photo">
-				<button type="button" class="bdh-photo__thumb" data-bdh-choose style="<?php echo $url ? 'background-image:url(' . esc_url( $url ) . ')' : ''; ?>">
-					<span><?php esc_html_e( 'Choose photo', 'bdconf' ); ?></span>
+				<button type="button" class="bdh-photo__thumb<?php echo $file ? ' has-file' : ''; ?>" data-bdh-choose style="<?php echo $url ? 'background-image:url(' . esc_url( $url ) . ')' : ''; ?>">
+					<span data-bdh-empty><?php echo esc_html( 'video' === $kind ? __( 'Choose video', 'bdconf' ) : __( 'Choose photo', 'bdconf' ) ); ?></span>
+					<?php if ( 'video' === $kind ) : ?>
+						<b data-bdh-file><?php echo esc_html( $file ); ?></b>
+					<?php endif; ?>
 				</button>
 				<div class="bdh-photo__actions">
 					<button type="button" class="bdh-btn bdh-btn--soft" data-bdh-choose><?php esc_html_e( 'Change', 'bdconf' ); ?></button>
@@ -603,7 +629,7 @@ class BDC_Home_Settings {
 		</section>
 
 		<section class="bdh-card">
-			<?php self::card( '04', __( 'Look & size', 'bdconf' ), __( 'Type size, colour, photo and height.', 'bdconf' ) ); ?>
+			<?php self::card( '04', __( 'Look & size', 'bdconf' ), __( 'Type size, colours, photo, video and height.', 'bdconf' ) ); ?>
 			<div class="bdh-row">
 				<?php self::slider( 'hero_title_size', __( 'Headline size', 'bdconf' ), 48, 160, 'px' ); ?>
 				<?php self::slider( 'hero_text_size', __( 'Intro text size', 'bdconf' ), 14, 24, 'px' ); ?>
@@ -619,8 +645,13 @@ class BDC_Home_Settings {
 					<?php endforeach; ?>
 				</div>
 			</div>
-			<?php self::image( 'hero_image', __( 'Background photo', 'bdconf' ) ); ?>
-			<?php self::slider( 'hero_overlay', __( 'Photo darkness', 'bdconf' ), 0, 100, '%' ); ?>
+			<?php self::image( 'hero_image', __( 'Background photo', 'bdconf' ), __( 'Also shown while the video loads', 'bdconf' ) ); ?>
+			<?php self::toggle( 'hero_video_on', __( 'Play the background video', 'bdconf' ), __( 'Off shows the photo only. The chosen video is kept.', 'bdconf' ) ); ?>
+			<?php self::image( 'hero_video', __( 'Background video', 'bdconf' ), __( 'MP4, ideally under 10 MB', 'bdconf' ), 'video' ); ?>
+			<div class="bdh-row">
+				<?php self::color( 'hero_overlay_color', __( 'Overlay colour', 'bdconf' ), __( 'Tints the photo and video', 'bdconf' ) ); ?>
+				<?php self::slider( 'hero_overlay', __( 'Overlay opacity', 'bdconf' ), 0, 100, '%' ); ?>
+			</div>
 			<div class="bdh-field">
 				<span class="bdh-label"><?php esc_html_e( 'Height', 'bdconf' ); ?></span>
 				<?php

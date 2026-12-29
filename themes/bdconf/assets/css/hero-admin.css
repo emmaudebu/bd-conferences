@@ -440,6 +440,48 @@ body.bdh-screen #wpbody-content > .update-nag {
 	display: none;
 }
 
+.bdh-color {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.bdh-color input[type="color"] {
+	width: 48px;
+	height: 40px;
+	padding: 3px;
+	border: 1px solid var(--h-line);
+	border-radius: 10px;
+	background: none;
+	cursor: pointer;
+}
+
+.bdh-color output {
+	font-family: ui-monospace, Menlo, monospace;
+	font-size: 13px;
+	text-transform: uppercase;
+}
+
+.bdh-photo__thumb b {
+	display: none;
+}
+
+.bdh-photo__thumb.has-file {
+	padding: 12px;
+	border-style: solid;
+	border-color: var(--h-line);
+	color: inherit;
+	overflow-wrap: anywhere;
+}
+
+.bdh-photo__thumb.has-file span {
+	display: none;
+}
+
+.bdh-photo__thumb.has-file b {
+	display: block;
+}
+
 .bdh-photo__actions {
 	display: grid;
 	justify-items: start;

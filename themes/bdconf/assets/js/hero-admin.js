@@ -230,17 +230,23 @@
 		var field = $( this ).closest( '[data-bdh-image]' );
 		var picker = field.data( 'picker' );
 		if ( ! picker ) {
+			var video = 'video' === field.attr( 'data-bdh-image' );
 			picker = wp.media( {
-				title: data.chooseImage,
-				button: { text: data.useImage },
-				library: { type: 'image' },
+				title: video ? data.chooseVideo : data.chooseImage,
+				button: { text: video ? data.useVideo : data.useImage },
+				library: { type: video ? 'video' : 'image' },
 				multiple: false
 			} );
 			picker.on( 'select', function () {
 				var item = picker.state().get( 'selection' ).first().toJSON();
 				var sizes = item.sizes || {};
 				field.find( 'input[type="hidden"]' ).val( item.id );
-				field.find( '.bdh-photo__thumb' ).css( 'background-image', 'url("' + ( sizes.large || sizes.full || item ).url + '")' );
+				if ( video ) {
+					field.find( '[data-bdh-file]' ).text( item.filename );
+					field.find( '.bdh-photo__thumb' ).addClass( 'has-file' );
+				} else {
+					field.find( '.bdh-photo__thumb' ).css( 'background-image', 'url("' + ( sizes.large || sizes.full || item ).url + '")' );
+				}
 				changed();
 			} );
 			field.data( 'picker', picker );
@@ -252,7 +258,8 @@
 		event.preventDefault();
 		var field = $( this ).closest( '[data-bdh-image]' );
 		field.find( 'input[type="hidden"]' ).val( 0 );
-		field.find( '.bdh-photo__thumb' ).css( 'background-image', 'none' );
+		field.find( '.bdh-photo__thumb' ).css( 'background-image', 'none' ).removeClass( 'has-file' );
+		field.find( '[data-bdh-file]' ).text( '' );
 		changed();
 	} );
 

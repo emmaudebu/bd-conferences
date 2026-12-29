@@ -3,6 +3,21 @@
 
 	var prefersReduced = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
 
+	// Home hero video: only for visitors who want motion and aren't saving data. The photo shows until it plays.
+	var heroVideo = document.querySelector( '.hero__video[data-src]' );
+	var saveData = navigator.connection && navigator.connection.saveData;
+	if ( heroVideo && ! prefersReduced && ! saveData ) {
+		heroVideo.addEventListener( 'playing', function () {
+			heroVideo.classList.add( 'is-playing' );
+		} );
+		heroVideo.src = heroVideo.getAttribute( 'data-src' );
+		heroVideo.preload = 'auto';
+		var playing = heroVideo.play();
+		if ( playing && playing.catch ) {
+			playing.catch( function () {} );
+		}
+	}
+
 	// Scroll reveal: sections, cards and photos rise into view.
 	var revealTargets = document.querySelectorAll(
 		'.entry-content > *, .entry-content .wp-block-column, .entry-content .wp-block-gallery > figure, ' +

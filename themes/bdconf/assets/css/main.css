@@ -4822,6 +4822,22 @@ body.lb-open {
 	object-position: center 30%;
 }
 
+/* The video sits over the photo and fades in once it plays, so the photo covers loading and failures. */
+.hero__video {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center 30%;
+	opacity: 0;
+	transition: opacity 0.8s var(--ease);
+}
+
+.hero__video.is-playing {
+	opacity: 1;
+}
+
 .hero__bg::after {
 	content: "";
 	position: absolute;
@@ -5311,8 +5327,8 @@ body.lb-open {
 
 .hero .hero__bg::after {
 	background:
-		linear-gradient(90deg, rgba(11, 13, 18, var(--hero-shade, 0.96)) 0%, rgba(11, 13, 18, calc(var(--hero-shade, 0.96) * 0.85)) 45%, rgba(11, 13, 18, calc(var(--hero-shade, 0.96) * 0.5)) 100%),
-		linear-gradient(0deg, rgba(11, 13, 18, calc(var(--hero-shade, 0.96) * 0.9)), transparent 40%);
+		linear-gradient(90deg, rgba(var(--hero-rgb, 11, 13, 18), var(--hero-shade, 0.96)) 0%, rgba(var(--hero-rgb, 11, 13, 18), calc(var(--hero-shade, 0.96) * 0.85)) 45%, rgba(var(--hero-rgb, 11, 13, 18), calc(var(--hero-shade, 0.96) * 0.5)) 100%),
+		linear-gradient(0deg, rgba(var(--hero-rgb, 11, 13, 18), calc(var(--hero-shade, 0.96) * 0.9)), transparent 40%);
 }
 
 .hero--compact .hero__grid {

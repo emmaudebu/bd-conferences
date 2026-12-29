@@ -6,17 +6,27 @@
 $events_on = bdc_events_active();
 $next_id   = bdc_hero_event_id();
 $hero_bg   = (int) bdc_mod( 'hero_image' );
+$hero_vid  = (int) bdc_mod( 'hero_video' );
+$hero_vid  = $hero_vid && bdc_mod( 'hero_video_on' ) && wp_attachment_is( 'video', $hero_vid ) ? $hero_vid : 0;
+$hero_rgb  = sscanf( sanitize_hex_color( (string) bdc_mod( 'hero_overlay_color' ) ) ? bdc_mod( 'hero_overlay_color' ) : '#0b0d12', '#%02x%02x%02x' );
 $btn1_url  = bdc_mod( 'hero_btn1_url' ) ? bdc_mod( 'hero_btn1_url' ) : ( $events_on ? get_post_type_archive_link( 'bd_event' ) : '' );
 $hero_vars = sprintf(
-	'--hero-title:%dpx;--hero-text:%dpx;--hero-shade:%s',
+	'--hero-title:%dpx;--hero-text:%dpx;--hero-shade:%s;--hero-rgb:%s',
 	(int) bdc_mod( 'hero_title_size' ),
 	(int) bdc_mod( 'hero_text_size' ),
-	number_format( (int) bdc_mod( 'hero_overlay' ) / 100, 2, '.', '' )
+	number_format( (int) bdc_mod( 'hero_overlay' ) / 100, 2, '.', '' ),
+	implode( ', ', array_map( 'intval', $hero_rgb ) )
 );
 ?>
 <section class="hero hero--<?php echo esc_attr( bdc_mod( 'hero_height' ) ); ?> hero--accent-<?php echo esc_attr( bdc_mod( 'hero_accent' ) ); ?>" style="<?php echo esc_attr( $hero_vars ); ?>">
-	<?php if ( $hero_bg ) : ?>
-		<div class="hero__bg"><?php echo wp_get_attachment_image( $hero_bg, 'bdc-wide', false, array( 'alt' => '', 'fetchpriority' => 'high' ) ); ?></div>
+	<?php if ( $hero_bg || $hero_vid ) : ?>
+		<div class="hero__bg">
+			<?php echo $hero_bg ? wp_get_attachment_image( $hero_bg, 'bdc-wide', false, array( 'alt' => '', 'fetchpriority' => 'high' ) ) : ''; ?>
+			<?php if ( $hero_vid ) : ?>
+				<?php // main.js sets the source, so it is skipped for reduced motion and data saver and the photo stays. ?>
+				<video class="hero__video" muted loop playsinline preload="none" aria-hidden="true" data-src="<?php echo esc_url( wp_get_attachment_url( $hero_vid ) ); ?>"<?php echo $hero_bg ? ' poster="' . esc_url( wp_get_attachment_image_url( $hero_bg, 'bdc-wide' ) ) . '"' : ''; ?>></video>
+			<?php endif; ?>
+		</div>
 	<?php endif; ?>
 	<div class="container hero__grid<?php echo $next_id ? '' : ' hero__grid--solo'; ?>">
 		<div class="hero__copy">
