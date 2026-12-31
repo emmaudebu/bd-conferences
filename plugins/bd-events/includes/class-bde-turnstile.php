@@ -74,12 +74,12 @@ class BDE_Turnstile {
 	}
 
 	/**
-	 * The widget for a website form. Always shown so visitors can see the form is protected; in "Managed" mode it ticks itself for most people.
+	 * The widget for a website form. "Managed" mode: most people never see a puzzle.
 	 */
 	public static function widget( $action = 'form' ) {
 		self::enqueue();
 		return sprintf(
-			'<div class="bdf-turnstile cf-turnstile" data-sitekey="%1$s" data-action="%2$s" data-size="flexible" data-theme="light" data-appearance="always" data-response-field-name="bdf_turnstile"></div>',
+			'<div class="bdf-turnstile cf-turnstile" data-sitekey="%1$s" data-action="%2$s" data-size="flexible" data-theme="light" data-appearance="interaction-only" data-response-field-name="bdf_turnstile"></div>',
 			esc_attr( self::settings()['site_key'] ),
 			esc_attr( $action )
 		);

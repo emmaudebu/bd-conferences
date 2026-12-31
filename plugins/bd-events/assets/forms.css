@@ -596,7 +596,7 @@ textarea.bdf-input {
 	}
 }
 
-/* Cloudflare Turnstile: the "I am human" box, above the button. */
+/* Cloudflare Turnstile: usually invisible; when it does need a click it sits above the button. */
 .bdf-turnstile:not(:empty) {
 	margin-top: 18px;
 }
